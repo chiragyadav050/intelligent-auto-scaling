@@ -1,0 +1,37 @@
+# Copy this file to terraform.tfvars and customize for your environment
+# cp terraform.tfvars.example terraform.tfvars
+
+aws_region  = "us-east-1"
+environment = "dev"
+project_name = "intelligent-auto-scaling"
+
+# VPC Configuration
+vpc_cidr            = "10.0.0.0/16"
+public_subnet_cidrs = ["10.0.1.0/24", "10.0.2.0/24"]
+private_subnet_cidrs = ["10.0.10.0/24", "10.0.20.0/24"]
+
+# EC2 Configuration
+# Note: Use t3.micro or t2.micro for Free Tier eligibility
+instance_type = "t3.micro"
+
+# Auto Scaling Group Configuration
+# Note: Free Tier allows 750 hours/month of t2.micro/t3.micro
+# With 2 instances, that's ~375 hours each (about 15 days of 24/7)
+# Adjust based on your Free Tier limits
+asg_min_size         = 1
+asg_max_size         = 2
+asg_desired_capacity = 1
+
+# Docker Configuration
+docker_image_tag = "latest"
+
+# Monitoring Configuration (Phase 3)
+# CPU thresholds for auto-scaling
+cpu_scale_up_threshold   = 70  # Scale up when CPU > 70%
+cpu_scale_down_threshold = 30  # Scale down when CPU < 30%
+
+# Memory threshold for auto-scaling
+memory_scale_up_threshold = 80  # Scale up when memory > 80%
+
+# Network threshold for auto-scaling (bytes)
+network_scale_up_threshold = 100000000  # Scale up when network in > 100 MB
