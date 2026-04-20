@@ -109,3 +109,11 @@ module "monitoring" {
   memory_scale_up_threshold = var.memory_scale_up_threshold
   network_scale_up_threshold = var.network_scale_up_threshold
 }
+
+# S3 Module (Phase 4)
+module "s3" {
+  source = "./modules/s3"
+
+  project_name = var.project_name
+  environment  = var.environment
+}

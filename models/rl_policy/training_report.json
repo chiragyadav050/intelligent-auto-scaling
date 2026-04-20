@@ -1,0 +1,25 @@
+{
+  "training": {
+    "algorithm": "ppo",
+    "total_timesteps": 50000,
+    "duration_seconds": 5.8,
+    "num_traffic_patterns": 21
+  },
+  "evaluation": {
+    "mean_reward": 300.615,
+    "std_reward": 0.0,
+    "mean_episode_length": 288.0,
+    "mean_scaling_events": 288.0,
+    "n_episodes": 10
+  },
+  "config": {
+    "learning_rate": 0.0003,
+    "gamma": 0.99,
+    "latency_weight": 1.0,
+    "efficiency_weight": 0.5,
+    "cost_weight": 0.3,
+    "oscillation_penalty": 0.5
+  },
+  "output_dir": "models/rl_policy",
+  "timestamp": "2026-04-16T23:26:54.730232+00:00"
+}

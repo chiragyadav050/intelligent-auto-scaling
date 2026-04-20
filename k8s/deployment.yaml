@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: predictive-autoscaler
+  namespace: autoscaler
+  labels:
+    app: predictive-autoscaler
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: predictive-autoscaler
+  template:
+    metadata:
+      labels:
+        app: predictive-autoscaler
+    spec:
+      serviceAccountName: autoscaler-sa
+      containers:
+        - name: autoscaler
+          image: intelligent-autoscaler:latest
+          command:
+            - python
+            - -m
+            - autoscaler.k8s_controller.loop
+            - --model-path
+            - /models/latest
+            - --interval
+            - "60"
+          envFrom:
+            - configMapRef:
+                name: autoscaler-config
+          volumeMounts:
+            - name: model-storage
+              mountPath: /models
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+          livenessProbe:
+            exec:
+              command:
+                - python
+                - -c
+                - "import autoscaler; print('ok')"
+            initialDelaySeconds: 10
+            periodSeconds: 30
+      volumes:
+        - name: model-storage
+          persistentVolumeClaim:
+            claimName: model-pvc
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: model-pvc
+  namespace: autoscaler
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

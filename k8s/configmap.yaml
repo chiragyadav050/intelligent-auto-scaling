@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: autoscaler-config
+  namespace: autoscaler
+data:
+  METRICS_SOURCE: "prometheus"
+  PROMETHEUS_URL: "http://prometheus-server.monitoring.svc.cluster.local:9090"
+  MODEL_TYPE: "lstm"
+  SEQUENCE_LENGTH: "12"
+  PREDICTION_HORIZON: "15"
+  TARGET_CPU: "70.0"
+  TARGET_MEMORY: "80.0"
+  MIN_REPLICAS: "2"
+  MAX_REPLICAS: "20"
+  COOLDOWN_SECONDS: "300"
+  SAFETY_MARGIN: "0.2"
+  K8S_IN_CLUSTER: "true"
+  K8S_NAMESPACE: "default"
+  K8S_DEPLOYMENT: "web-app"
+  K8S_DRY_RUN: "false"

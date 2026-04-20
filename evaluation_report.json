@@ -1,0 +1,63 @@
+{
+  "pattern": "daily",
+  "duration_steps": 288,
+  "strategies": {
+    "reactive": {
+      "name": "reactive",
+      "total_scaling_events": 18,
+      "scale_up_events": 18,
+      "scale_down_events": 0,
+      "avg_replicas": 11.22,
+      "max_replicas": 20,
+      "avg_cpu": 22.12,
+      "avg_latency": 124.93,
+      "max_latency": 223.34,
+      "sla_violations": 0,
+      "over_provisioned_steps": 158,
+      "under_provisioned_steps": 0,
+      "total_cost": 16160.0
+    },
+    "predictive": {
+      "name": "predictive",
+      "total_scaling_events": 1,
+      "scale_up_events": 1,
+      "scale_down_events": 0,
+      "avg_replicas": 2.71,
+      "max_replicas": 3,
+      "avg_cpu": 41.64,
+      "avg_latency": 124.93,
+      "max_latency": 223.34,
+      "sla_violations": 0,
+      "over_provisioned_steps": 0,
+      "under_provisioned_steps": 0,
+      "total_cost": 3905.0
+    },
+    "rl_agent": {
+      "name": "rl_agent",
+      "total_scaling_events": 0,
+      "scale_up_events": 0,
+      "scale_down_events": 0,
+      "avg_replicas": 2.0,
+      "max_replicas": 2,
+      "avg_cpu": 57.45,
+      "avg_latency": 155.91,
+      "max_latency": 991.56,
+      "sla_violations": 1,
+      "over_provisioned_steps": 0,
+      "under_provisioned_steps": 4,
+      "total_cost": 2870.0
+    }
+  },
+  "rl_vs_reactive": {
+    "cost_savings_pct": 82.2,
+    "latency_improvement_pct": -24.8,
+    "fewer_sla_violations": -1,
+    "fewer_scaling_events": 18
+  },
+  "rl_vs_predictive": {
+    "cost_savings_pct": 26.5,
+    "latency_improvement_pct": -24.8,
+    "fewer_sla_violations": -1,
+    "fewer_scaling_events": 1
+  }
+}

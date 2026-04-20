@@ -83,3 +83,14 @@ output "scale_down_policy_arn" {
   description = "Auto Scaling policy ARN for scale down"
   value       = module.monitoring.scale_down_policy_arn
 }
+
+# S3 Outputs (Phase 4)
+output "s3_bucket_name" {
+  description = "S3 bucket name for metrics storage"
+  value       = module.s3.bucket_name
+}
+
+output "s3_bucket_arn" {
+  description = "S3 bucket ARN for metrics storage"
+  value       = module.s3.bucket_arn
+}

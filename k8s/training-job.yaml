@@ -1,0 +1,60 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: model-retraining
+  namespace: autoscaler
+spec:
+  schedule: "0 2 * * *"  # Daily at 2 AM
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          serviceAccountName: autoscaler-sa
+          containers:
+            - name: trainer
+              image: intelligent-autoscaler:latest
+              command:
+                - python
+                - -m
+                - autoscaler.ml_model.train
+                - --storage-dir
+                - /data/metrics
+                - --model-dir
+                - /models/latest
+                - --days
+                - "7"
+              envFrom:
+                - configMapRef:
+                    name: autoscaler-config
+              volumeMounts:
+                - name: model-storage
+                  mountPath: /models
+                - name: data-storage
+                  mountPath: /data
+              resources:
+                requests:
+                  cpu: 1000m
+                  memory: 2Gi
+                limits:
+                  cpu: 2000m
+                  memory: 4Gi
+          restartPolicy: OnFailure
+          volumes:
+            - name: model-storage
+              persistentVolumeClaim:
+                claimName: model-pvc
+            - name: data-storage
+              persistentVolumeClaim:
+                claimName: data-pvc
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data-pvc
+  namespace: autoscaler
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi

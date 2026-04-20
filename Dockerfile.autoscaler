@@ -1,0 +1,25 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Python dependencies
+COPY requirements-autoscaler.txt .
+RUN pip install --no-cache-dir -r requirements-autoscaler.txt
+
+# Copy application code
+COPY autoscaler/ autoscaler/
+
+# Create directories for data and models
+RUN mkdir -p /data/metrics /models/latest
+
+# Non-root user
+RUN useradd -m -r autoscaler && chown -R autoscaler:autoscaler /app /data /models
+USER autoscaler
+
+ENTRYPOINT ["python", "-m"]
+CMD ["autoscaler.k8s_controller.loop", "--model-path", "/models/latest"]
