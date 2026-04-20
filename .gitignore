@@ -8,6 +8,19 @@ __pycache__/
 venv/
 ENV/
 env/
+.env
+.env.*
+pip-log.txt
+pip-delete-this-directory.txt
+.tox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+.pytest_cache/
+.mypy_cache/
 
 # Terraform
 *.tfstate
@@ -26,20 +39,24 @@ terraform.tfvars
 
 # OS
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
 Thumbs.db
 
 # Logs
 *.log
+logs/
 
 # Temporary files
 *.tmp
 *.bak
 *.backup
 
-# Installer packages
-*.pkg
-*.dmg
+# Reports and results
+reports/*.json
+reports/*.csv
+evaluation_report.json
 
-# Demo files (optional - uncomment if you don't want to track them)
-# PHASE1_DEMO_COMMANDS.txt
-# PHASE1_QUICK_DEMO.txt

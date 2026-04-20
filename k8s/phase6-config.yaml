@@ -1,0 +1,54 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: phase6-config
+  namespace: autoscaler
+  labels:
+    app: intelligent-autoscaler
+    phase: "6"
+data:
+  # --- Anomaly Detection ---
+  ANOMALY_ENABLED: "true"
+  ANOMALY_WINDOW: "60"
+  ANOMALY_CONTAMINATION: "0.05"
+  ANOMALY_Z_THRESHOLD: "3.0"
+  ANOMALY_LATENCY_SPIKE: "2.0"
+  ANOMALY_MEM_LEAK_SLOPE: "0.5"
+  ANOMALY_COOLDOWN: "120"
+
+  # --- Cost Optimization ---
+  COST_CPU_HOUR: "0.05"
+  COST_MEM_GB_HOUR: "0.01"
+  COST_POD_HOUR: "0.02"
+  COST_IDLE_CPU: "10.0"
+  COST_IDLE_MINUTES: "30"
+  COST_BATCH_START: "2"
+  COST_BATCH_END: "6"
+
+  # --- Cluster Optimization ---
+  CLUSTER_NODE_CPU: "4000"
+  CLUSTER_NODE_MEM_MB: "8192"
+  CLUSTER_FRAG_THRESHOLD: "0.3"
+  CLUSTER_BIN_PACK: "best_fit"
+  CLUSTER_REBALANCE_MIN: "15"
+
+  # --- Multi-Agent RL ---
+  MA_SHARED_REWARD: "0.3"
+  MA_COMM_DIM: "8"
+  MA_COORD_PENALTY: "0.2"
+  MA_POLICY_DIR: "/models/multi_agent"
+
+  # --- Control Plane ---
+  CP_BACKEND: "redis"
+  CP_REDIS_URL: "redis://redis.autoscaler.svc:6379/0"
+  CP_CHANNEL_PREFIX: "autoscaler"
+  CP_HEARTBEAT: "10"
+
+  # --- Safety ---
+  SAFETY_MAX_STEP: "5"
+  SAFETY_CB_THRESHOLD: "3"
+  SAFETY_CB_TIMEOUT: "300"
+  SAFETY_ROLLBACK_WINDOW: "600"
+  SAFETY_FALLBACK_HPA: "true"
+  SAFETY_MAX_ERROR_PCT: "5.0"
+  SAFETY_HC_INTERVAL: "30"

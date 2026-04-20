@@ -1,0 +1,222 @@
+{
+  "dashboard": {
+    "title": "AI Cloud Optimizer - Phase 6",
+    "uid": "autoscaler-phase6",
+    "tags": ["autoscaler", "phase6", "ai"],
+    "timezone": "utc",
+    "refresh": "10s",
+    "panels": [
+      {
+        "title": "Cluster CPU Utilization",
+        "type": "timeseries",
+        "gridPos": {"x": 0, "y": 0, "w": 8, "h": 8},
+        "targets": [
+          {
+            "expr": "avg(rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\"}[5m])) by (pod) * 100",
+            "legendFormat": "{{pod}}"
+          }
+        ]
+      },
+      {
+        "title": "Memory Usage",
+        "type": "timeseries",
+        "gridPos": {"x": 8, "y": 0, "w": 8, "h": 8},
+        "targets": [
+          {
+            "expr": "sum(container_memory_working_set_bytes{namespace=~\"$namespace\"}) by (pod) / 1024 / 1024",
+            "legendFormat": "{{pod}} MB"
+          }
+        ]
+      },
+      {
+        "title": "AI Scaling Decisions",
+        "type": "stat",
+        "gridPos": {"x": 16, "y": 0, "w": 8, "h": 4},
+        "targets": [
+          {
+            "expr": "autoscaler_scaling_decisions_total",
+            "legendFormat": "Total Decisions"
+          }
+        ]
+      },
+      {
+        "title": "Circuit Breaker State",
+        "type": "stat",
+        "gridPos": {"x": 16, "y": 4, "w": 8, "h": 4},
+        "targets": [
+          {
+            "expr": "autoscaler_circuit_breaker_state",
+            "legendFormat": "State"
+          }
+        ]
+      },
+      {
+        "title": "Request Rate (RPS)",
+        "type": "timeseries",
+        "gridPos": {"x": 0, "y": 8, "w": 8, "h": 8},
+        "targets": [
+          {
+            "expr": "sum(rate(http_requests_total{namespace=~\"$namespace\"}[1m]))",
+            "legendFormat": "RPS"
+          }
+        ]
+      },
+      {
+        "title": "Response Latency (p95)",
+        "type": "timeseries",
+        "gridPos": {"x": 8, "y": 8, "w": 8, "h": 8},
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{namespace=~\"$namespace\"}[5m])) by (le)) * 1000",
+            "legendFormat": "p95 (ms)"
+          }
+        ]
+      },
+      {
+        "title": "Pod Count by Service",
+        "type": "timeseries",
+        "gridPos": {"x": 16, "y": 8, "w": 8, "h": 8},
+        "targets": [
+          {
+            "expr": "count(kube_pod_status_ready{namespace=~\"$namespace\", condition=\"true\"}) by (deployment)",
+            "legendFormat": "{{deployment}}"
+          }
+        ]
+      },
+      {
+        "title": "LSTM Prediction vs Actual CPU",
+        "type": "timeseries",
+        "gridPos": {"x": 0, "y": 16, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "autoscaler_predicted_cpu",
+            "legendFormat": "Predicted CPU"
+          },
+          {
+            "expr": "autoscaler_actual_cpu",
+            "legendFormat": "Actual CPU"
+          }
+        ]
+      },
+      {
+        "title": "RL Agent Actions",
+        "type": "barchart",
+        "gridPos": {"x": 12, "y": 16, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "sum(autoscaler_rl_actions_total) by (action)",
+            "legendFormat": "{{action}}"
+          }
+        ]
+      },
+      {
+        "title": "Anomaly Detections",
+        "type": "timeseries",
+        "gridPos": {"x": 0, "y": 24, "w": 8, "h": 8},
+        "targets": [
+          {
+            "expr": "sum(rate(autoscaler_anomalies_total[5m])) by (type)",
+            "legendFormat": "{{type}}"
+          }
+        ]
+      },
+      {
+        "title": "Estimated Cost ($/hour)",
+        "type": "gauge",
+        "gridPos": {"x": 8, "y": 24, "w": 8, "h": 8},
+        "targets": [
+          {
+            "expr": "autoscaler_cost_hourly",
+            "legendFormat": "Hourly Cost"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "thresholds": {
+              "steps": [
+                {"value": 0, "color": "green"},
+                {"value": 5, "color": "yellow"},
+                {"value": 10, "color": "red"}
+              ]
+            },
+            "unit": "currencyUSD"
+          }
+        }
+      },
+      {
+        "title": "Cost Efficiency Score",
+        "type": "gauge",
+        "gridPos": {"x": 16, "y": 24, "w": 8, "h": 8},
+        "targets": [
+          {
+            "expr": "autoscaler_cost_efficiency",
+            "legendFormat": "Efficiency"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "min": 0,
+            "max": 1,
+            "thresholds": {
+              "steps": [
+                {"value": 0, "color": "red"},
+                {"value": 0.5, "color": "yellow"},
+                {"value": 0.8, "color": "green"}
+              ]
+            },
+            "unit": "percentunit"
+          }
+        }
+      },
+      {
+        "title": "Composite Optimization Score",
+        "type": "timeseries",
+        "gridPos": {"x": 0, "y": 32, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "autoscaler_composite_score",
+            "legendFormat": "Overall Score"
+          },
+          {
+            "expr": "autoscaler_composite_cpu_score",
+            "legendFormat": "CPU"
+          },
+          {
+            "expr": "autoscaler_composite_latency_score",
+            "legendFormat": "Latency"
+          },
+          {
+            "expr": "autoscaler_composite_error_score",
+            "legendFormat": "Error Rate"
+          }
+        ]
+      },
+      {
+        "title": "Cluster Fragmentation & Imbalance",
+        "type": "timeseries",
+        "gridPos": {"x": 12, "y": 32, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "autoscaler_cluster_fragmentation",
+            "legendFormat": "Fragmentation"
+          },
+          {
+            "expr": "autoscaler_cluster_imbalance",
+            "legendFormat": "Imbalance"
+          }
+        ]
+      }
+    ],
+    "templating": {
+      "list": [
+        {
+          "name": "namespace",
+          "type": "query",
+          "query": "label_values(kube_pod_info, namespace)",
+          "current": {"text": "default", "value": "default"},
+          "multi": true
+        }
+      ]
+    }
+  }
+}

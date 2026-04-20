@@ -1,6 +1,5 @@
 """AWS CloudWatch metrics collector."""
 
-import boto3
 from datetime import datetime, timezone, timedelta
 from typing import Dict, List, Optional
 
@@ -30,6 +29,8 @@ class CloudWatchCollector(MetricsCollector):
         asg_name: str = "",
         alb_arn: str = "",
     ):
+        import boto3  # lazy import — only needed when actually using CloudWatch
+
         self._config = config or CloudWatchConfig()
         self._client = boto3.client(
             "cloudwatch", region_name=self._config.region

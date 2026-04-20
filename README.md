@@ -1,54 +1,50 @@
-# Intelligent Auto-Scaling System
+# 🚀 Intelligent Auto-Scaling System
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
+[![Terraform](https://img.shields.io/badge/terraform-%235835CC.svg?style=flat&logo=terraform&logoColor=white)](https://www.terraform.io/)
+[![AWS](https://img.shields.io/badge/AWS-%23FF9900.svg?style=flat&logo=amazon-aws&logoColor=white)](https://aws.amazon.com/)
 
 A production-grade cloud auto-scaling system that monitors CPU, Memory, and Network traffic, automatically scales EC2 instances, and uses machine learning to predict traffic spikes for proactive scaling.
 
-## Project Overview
+## 📌 Project Overview
 
 This project implements a complete intelligent auto-scaling solution on AWS that:
-- Monitors system metrics (CPU, Memory, Network)
-- Automatically scales EC2 instances based on load
-- Predicts traffic spikes using ML (future phases)
-- Reduces costs while maintaining availability
+- **Real-time Monitoring**: Tracks system metrics (CPU, Memory, Network) via CloudWatch.
+- **Dynamic Scaling**: Automatically scales EC2 instances based on real-time load.
+- **Predictive Analytics**: Uses Machine Learning to forecast traffic spikes.
+- **Cost Optimization**: Reduces cloud spend while maintaining high availability.
 
-## Architecture
+## 🏗️ Architecture & Roadmap
 
-The system is built in phases:
+The system is built sequentially across several key phases:
 
-- **Phase 1**: Production-ready Flask application with health checks and load simulation
-- **Phase 2**: AWS infrastructure (VPC, ALB, ASG, ECR) using Terraform
-- **Phase 3**: CloudWatch monitoring and auto-scaling policies
-- **Phase 4**: Data collection and export to S3 (future)
-- **Phase 5**: ML model for traffic prediction (future)
-- **Phase 6**: Intelligent scaling engine with Lambda (future)
+- 🟢 **Phase 1**: Production-ready Flask application with structured logging and health checks.
+- 🟢 **Phase 2**: AWS infrastructure (VPC, ALB, ASG, ECR) using Terraform.
+- 🟢 **Phase 3**: CloudWatch monitoring and automated scaling policies.
+- 🔵 **Phase 4**: Data collection pipeline and S3 data lake integration.
+- 🔵 **Phase 5**: Machine Learning model development (LSTM/Regression).
+- ⚪ **Phase 6**: Intelligent Lambda-driven scaling engine.
 
-## Project Structure
+## 📂 Project Structure
 
-```
+```bash
 cloud_auto_scaling/
-├── app/                    # Flask application
-│   ├── __init__.py        # Application factory
-│   ├── config.py          # Configuration management
-│   ├── logging_config.py  # Structured logging
-│   └── routes.py          # API endpoints
-├── terraform/             # Infrastructure as Code
-│   ├── modules/           # Terraform modules
-│   │   ├── vpc/           # VPC and networking
-│   │   ├── security-groups/ # Security groups
-│   │   ├── iam/           # IAM roles and policies
-│   │   ├── alb/           # Application Load Balancer
-│   │   ├── asg/           # Auto Scaling Group
-│   │   └── monitoring/    # CloudWatch alarms and scaling
-│   ├── main.tf            # Main Terraform configuration
-│   ├── variables.tf       # Variable definitions
-│   └── outputs.tf         # Output values
-├── scripts/               # Utility scripts
-│   ├── test_scaling.sh    # Test auto-scaling
-│   └── view_metrics.sh    # View CloudWatch metrics
-├── wsgi.py                # WSGI entry point
-├── Dockerfile             # Container definition
-├── requirements.txt       # Python dependencies
-└── phase1.txt, phase2.txt, phase3.txt  # Documentation
-
+├── app/                  # Flask application core logic
+├── autoscaler/           # Intelligent scaling engine components
+├── data_collection/      # Scripts for gathering training data
+├── docker/               # Containerization definitions
+│   ├── Dockerfile        # Primary application container
+│   └── Dockerfile.autoscaler # ML engine container
+├── docs/                 # Detailed technical documentation
+├── k8s/                  # Kubernetes manifests (optional)
+├── models/               # Trained ML models and policy definitions
+├── reports/              # Performance and evaluation reports
+├── requirements/         # Dependency management
+├── scripts/              # Infrastructure and testing utilities
+├── terraform/            # Infrastructure as Code (AWS)
+├── tests/                # Unit and integration test suites
+└── wsgi.py               # Production WSGI entry point
 ```
 
 ## Prerequisites
@@ -69,7 +65,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 
 # Install dependencies
-pip install -r requirements.txt
+pip install -r requirements/requirements.txt
 
 # Set environment variables
 export APP_ENV=development
@@ -102,7 +98,7 @@ cd terraform
 terraform apply  # Monitoring module is included
 ```
 
-## Features
+## 🛠️ Features
 
 ### Phase 1 - Application Layer
 - ✅ Production-ready Flask application
@@ -126,18 +122,22 @@ terraform apply  # Monitoring module is included
 - ✅ SNS topic for notifications
 - ✅ Configurable thresholds
 
-## Configuration
+## ⚙️ Configuration
 
 Key configuration files:
 - `terraform/terraform.tfvars` - Infrastructure configuration
 - `app/config.py` - Application configuration
 - Environment variables for runtime settings
 
-## Documentation
+## 📖 Documentation
 
-- `phase1.txt` - Phase 1 detailed documentation
-- `phase2.txt` - Phase 2 detailed documentation
-- `phase3.txt` - Phase 3 detailed documentation
+Detailed phase-by-phase documentation can be found in the `docs/` directory:
+- [Phase 1: Application Layer](docs/phase1.md)
+- [Phase 2: Infrastructure](docs/phase2.md)
+- [Phase 3: Monitoring & Scaling](docs/phase3.md)
+- [Phase 4: Data & Training](docs/phase4.md)
+- [Phase 5: ML Models](docs/phase5.md)
+
 
 ## Testing
 

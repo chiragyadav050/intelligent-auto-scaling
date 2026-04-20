@@ -1,0 +1,169 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: autoscaler-orchestrator
+  namespace: autoscaler
+  labels:
+    app: autoscaler-orchestrator
+    phase: "6"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: autoscaler-orchestrator
+  template:
+    metadata:
+      labels:
+        app: autoscaler-orchestrator
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+    spec:
+      serviceAccountName: autoscaler-sa
+      containers:
+        - name: orchestrator
+          image: intelligent-autoscaler:latest
+          command:
+            - python
+            - -m
+            - autoscaler.control_plane.orchestrator
+          envFrom:
+            - configMapRef:
+                name: autoscaler-config
+            - configMapRef:
+                name: phase6-config
+          volumeMounts:
+            - name: model-storage
+              mountPath: /models
+            - name: data-storage
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+          livenessProbe:
+            exec:
+              command:
+                - python
+                - -c
+                - "import autoscaler; print('ok')"
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          readinessProbe:
+            exec:
+              command:
+                - python
+                - -c
+                - "from autoscaler.config.settings import load_config; load_config(); print('ready')"
+            initialDelaySeconds: 5
+            periodSeconds: 10
+      volumes:
+        - name: model-storage
+          persistentVolumeClaim:
+            claimName: model-pvc
+        - name: data-storage
+          persistentVolumeClaim:
+            claimName: data-pvc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rl-policy-service
+  namespace: autoscaler
+  labels:
+    app: rl-policy-service
+    phase: "6"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rl-policy-service
+  template:
+    metadata:
+      labels:
+        app: rl-policy-service
+    spec:
+      serviceAccountName: autoscaler-sa
+      containers:
+        - name: rl-service
+          image: intelligent-autoscaler:latest
+          command:
+            - python
+            - -m
+            - autoscaler.k8s_controller.rl_loop
+            - --policy-dir
+            - /models/rl_policy
+          envFrom:
+            - configMapRef:
+                name: autoscaler-config
+          volumeMounts:
+            - name: model-storage
+              mountPath: /models
+          resources:
+            requests:
+              cpu: 300m
+              memory: 512Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+      volumes:
+        - name: model-storage
+          persistentVolumeClaim:
+            claimName: model-pvc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: anomaly-detector
+  namespace: autoscaler
+  labels:
+    app: anomaly-detector
+    phase: "6"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: anomaly-detector
+  template:
+    metadata:
+      labels:
+        app: anomaly-detector
+    spec:
+      containers:
+        - name: detector
+          image: intelligent-autoscaler:latest
+          command:
+            - python
+            - -c
+            - |
+              from autoscaler.anomaly_detection.detector import AnomalyDetector
+              from autoscaler.config.settings import load_config
+              print("Anomaly detector ready")
+              import time
+              while True:
+                  time.sleep(60)
+          envFrom:
+            - configMapRef:
+                name: autoscaler-config
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 200m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data-pvc
+  namespace: autoscaler
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi

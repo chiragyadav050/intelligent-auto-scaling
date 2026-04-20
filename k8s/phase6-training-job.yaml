@@ -1,0 +1,103 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: rl-policy-trainer
+  namespace: autoscaler
+  labels:
+    app: rl-policy-trainer
+    phase: "6"
+spec:
+  schedule: "0 3 * * *"  # Daily at 3 AM
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          serviceAccountName: autoscaler-sa
+          restartPolicy: OnFailure
+          containers:
+            - name: trainer
+              image: intelligent-autoscaler:latest
+              command:
+                - python
+                - -m
+                - autoscaler.policy_training.trainer
+                - --algorithm
+                - ppo
+                - --timesteps
+                - "100000"
+                - --output
+                - /models/rl_policy
+              envFrom:
+                - configMapRef:
+                    name: autoscaler-config
+                - configMapRef:
+                    name: phase6-config
+              volumeMounts:
+                - name: model-storage
+                  mountPath: /models
+              resources:
+                requests:
+                  cpu: "1"
+                  memory: 2Gi
+                limits:
+                  cpu: "2"
+                  memory: 4Gi
+          volumes:
+            - name: model-storage
+              persistentVolumeClaim:
+                claimName: model-pvc
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: multi-agent-trainer
+  namespace: autoscaler
+  labels:
+    app: multi-agent-trainer
+    phase: "6"
+spec:
+  schedule: "0 4 * * 0"  # Weekly Sunday at 4 AM
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: ma-trainer
+              image: intelligent-autoscaler:latest
+              command:
+                - python
+                - -c
+                - |
+                  from autoscaler.multi_agent_rl.coordinator import MultiAgentCoordinator
+                  from autoscaler.simulation.traffic import TrafficGenerator
+                  gen = TrafficGenerator()
+                  services = ["frontend", "backend-api", "backend-worker"]
+                  traffic = {s: gen.generate_daily_pattern() for s in services}
+                  coord = MultiAgentCoordinator(services)
+                  coord.train(traffic, total_timesteps=50000)
+                  coord.save("/models/multi_agent")
+                  print("Multi-agent training complete")
+              envFrom:
+                - configMapRef:
+                    name: phase6-config
+              volumeMounts:
+                - name: model-storage
+                  mountPath: /models
+              resources:
+                requests:
+                  cpu: "2"
+                  memory: 4Gi
+                limits:
+                  cpu: "4"
+                  memory: 8Gi
+          volumes:
+            - name: model-storage
+              persistentVolumeClaim:
+                claimName: model-pvc

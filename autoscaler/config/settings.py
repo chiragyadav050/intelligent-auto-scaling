@@ -131,6 +131,83 @@ class RLConfig:
 
 
 @dataclass(frozen=True)
+class ServiceConfig:
+    """Per-service scaling policy (Phase 6)."""
+    name: str = os.getenv("SERVICE_NAME", "web-app")
+    min_replicas: int = int(os.getenv("SERVICE_MIN_REPLICAS", "2"))
+    max_replicas: int = int(os.getenv("SERVICE_MAX_REPLICAS", "20"))
+    target_cpu: float = float(os.getenv("SERVICE_TARGET_CPU", "70.0"))
+    target_memory: float = float(os.getenv("SERVICE_TARGET_MEMORY", "80.0"))
+    priority: int = int(os.getenv("SERVICE_PRIORITY", "1"))  # higher = scale first
+    sla_latency_ms: float = float(os.getenv("SERVICE_SLA_MS", "500.0"))
+
+
+@dataclass(frozen=True)
+class AnomalyConfig:
+    """Anomaly detection settings (Phase 6)."""
+    enabled: bool = os.getenv("ANOMALY_ENABLED", "true").lower() == "true"
+    window_size: int = int(os.getenv("ANOMALY_WINDOW", "60"))  # lookback samples
+    contamination: float = float(os.getenv("ANOMALY_CONTAMINATION", "0.05"))
+    z_score_threshold: float = float(os.getenv("ANOMALY_Z_THRESHOLD", "3.0"))
+    latency_spike_factor: float = float(os.getenv("ANOMALY_LATENCY_SPIKE", "2.0"))
+    memory_leak_slope: float = float(os.getenv("ANOMALY_MEM_LEAK_SLOPE", "0.5"))
+    cooldown_seconds: int = int(os.getenv("ANOMALY_COOLDOWN", "120"))
+
+
+@dataclass(frozen=True)
+class CostConfig:
+    """Cost optimization settings (Phase 6)."""
+    cpu_cost_per_hour: float = float(os.getenv("COST_CPU_HOUR", "0.05"))
+    memory_cost_per_gb_hour: float = float(os.getenv("COST_MEM_GB_HOUR", "0.01"))
+    pod_base_cost_per_hour: float = float(os.getenv("COST_POD_HOUR", "0.02"))
+    idle_cpu_threshold: float = float(os.getenv("COST_IDLE_CPU", "10.0"))
+    idle_duration_minutes: int = int(os.getenv("COST_IDLE_MINUTES", "30"))
+    batch_window_start_hour: int = int(os.getenv("COST_BATCH_START", "2"))  # 2 AM
+    batch_window_end_hour: int = int(os.getenv("COST_BATCH_END", "6"))  # 6 AM
+
+
+@dataclass(frozen=True)
+class ClusterConfig:
+    """Cluster-level optimization settings (Phase 6)."""
+    node_cpu_capacity: float = float(os.getenv("CLUSTER_NODE_CPU", "4000.0"))  # millicores
+    node_memory_capacity_mb: float = float(os.getenv("CLUSTER_NODE_MEM_MB", "8192.0"))
+    fragmentation_threshold: float = float(os.getenv("CLUSTER_FRAG_THRESHOLD", "0.3"))
+    bin_packing_strategy: str = os.getenv("CLUSTER_BIN_PACK", "best_fit")  # best_fit, first_fit
+    rebalance_interval_minutes: int = int(os.getenv("CLUSTER_REBALANCE_MIN", "15"))
+
+
+@dataclass(frozen=True)
+class MultiAgentConfig:
+    """Multi-agent RL settings (Phase 6)."""
+    shared_reward_weight: float = float(os.getenv("MA_SHARED_REWARD", "0.3"))
+    communication_dim: int = int(os.getenv("MA_COMM_DIM", "8"))
+    coordination_penalty: float = float(os.getenv("MA_COORD_PENALTY", "0.2"))
+    agent_policy_dir: str = os.getenv("MA_POLICY_DIR", "models/multi_agent")
+
+
+@dataclass(frozen=True)
+class ControlPlaneConfig:
+    """Distributed control plane settings (Phase 6)."""
+    backend: str = os.getenv("CP_BACKEND", "redis")  # "redis" or "kafka"
+    redis_url: str = os.getenv("CP_REDIS_URL", "redis://localhost:6379/0")
+    kafka_brokers: str = os.getenv("CP_KAFKA_BROKERS", "localhost:9092")
+    channel_prefix: str = os.getenv("CP_CHANNEL_PREFIX", "autoscaler")
+    heartbeat_seconds: int = int(os.getenv("CP_HEARTBEAT", "10"))
+
+
+@dataclass(frozen=True)
+class SafetyConfig:
+    """Production safety settings (Phase 6)."""
+    max_scale_step: int = int(os.getenv("SAFETY_MAX_STEP", "5"))
+    circuit_breaker_threshold: int = int(os.getenv("SAFETY_CB_THRESHOLD", "3"))
+    circuit_breaker_timeout_seconds: int = int(os.getenv("SAFETY_CB_TIMEOUT", "300"))
+    rollback_window_seconds: int = int(os.getenv("SAFETY_ROLLBACK_WINDOW", "600"))
+    fallback_to_hpa: bool = os.getenv("SAFETY_FALLBACK_HPA", "true").lower() == "true"
+    max_error_rate_pct: float = float(os.getenv("SAFETY_MAX_ERROR_PCT", "5.0"))
+    health_check_interval: int = int(os.getenv("SAFETY_HC_INTERVAL", "30"))
+
+
+@dataclass(frozen=True)
 class AutoscalerConfig:
     """Root configuration combining all sub-configs."""
     collector: CollectorConfig = field(default_factory=CollectorConfig)
@@ -139,6 +216,13 @@ class AutoscalerConfig:
     scaling: ScalingConfig = field(default_factory=ScalingConfig)
     kubernetes: KubernetesConfig = field(default_factory=KubernetesConfig)
     rl: RLConfig = field(default_factory=RLConfig)
+    # Phase 6
+    anomaly: AnomalyConfig = field(default_factory=AnomalyConfig)
+    cost: CostConfig = field(default_factory=CostConfig)
+    cluster: ClusterConfig = field(default_factory=ClusterConfig)
+    multi_agent: MultiAgentConfig = field(default_factory=MultiAgentConfig)
+    control_plane: ControlPlaneConfig = field(default_factory=ControlPlaneConfig)
+    safety: SafetyConfig = field(default_factory=SafetyConfig)
 
 
 def load_config() -> AutoscalerConfig:

@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.12-slim
 
 WORKDIR /app
 
@@ -15,11 +15,15 @@ RUN pip install --no-cache-dir -r requirements-autoscaler.txt
 COPY autoscaler/ autoscaler/
 
 # Create directories for data and models
-RUN mkdir -p /data/metrics /models/latest
+RUN mkdir -p /data/metrics /data/experience_buffer /models/latest /models/rl_policy /models/multi_agent
 
 # Non-root user
 RUN useradd -m -r autoscaler && chown -R autoscaler:autoscaler /app /data /models
 USER autoscaler
 
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+
+# Default: run the Phase 6 orchestrator
 ENTRYPOINT ["python", "-m"]
-CMD ["autoscaler.k8s_controller.loop", "--model-path", "/models/latest"]
+CMD ["autoscaler.control_plane.orchestrator"]
