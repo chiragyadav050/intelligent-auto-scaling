@@ -61,6 +61,9 @@ The pinnacle of the project: replacing hardcoded rules with an RL Agent.
 - **Algorithm**: Proximal Policy Optimization (PPO).
 - **Reward**: Multi-objective function balancing SLA compliance (latency) vs Cost.
 
+### 🔵 Phase 6: Serverless Intelligent Control & Cost Optimization
+Integration of AWS Lambda for lightweight inference and Spot Instance orchestration to further reduce infrastructure overhead.
+
 ---
 
 ## 📂 Project Structure
@@ -120,6 +123,18 @@ pip install -r requirements/requirements-autoscaler.txt
 # Start training with 100k timesteps
 python -m autoscaler.policy_training.trainer --algorithm ppo --timesteps 100000
 ```
+
+---
+
+## 📖 Documentation
+
+Detailed phase-by-phase documentation can be found in the `docs/` directory:
+- [Phase 1: Application Layer](docs/phase1.md)
+- [Phase 2: Infrastructure](docs/phase2.md)
+- [Phase 3: Monitoring & Scaling](docs/phase3.md)
+- [Phase 4: Data & Training](docs/phase4.md)
+- [Phase 5: ML Models](docs/phase5.md)
+- [Phase 6: Serverless Control](docs/phase6.md)
 
 ---
 
