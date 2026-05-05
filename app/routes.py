@@ -43,7 +43,41 @@ def health() -> Any:
     Health check endpoint used by load balancers and monitoring systems.
     """
     current_app.logger.debug("Health check requested")
-    return jsonify({"status": "healthy"}), 200
+    payload = {"status": "healthy"}
+    if current_app.config.get("DASHBOARD_ENABLED", True):
+        try:
+            from dashboard.web.blueprint import repo_db_path
+            from dashboard.runner.queue import get_queue
+            import sqlite3
+            from datetime import datetime, timezone
+
+            db = repo_db_path()
+            dash = {
+                "scheduler_enabled": bool(
+                    current_app.config.get("DASHBOARD_SCHEDULER_ENABLED", False)
+                ),
+                "queue_in_flight": get_queue().state().in_flight,
+            }
+            if db.exists():
+                conn = sqlite3.connect(str(db), isolation_level=None, timeout=2.0)
+                conn.row_factory = sqlite3.Row
+                row = conn.execute(
+                    "SELECT id, finished_at, started_at FROM runs ORDER BY started_at DESC LIMIT 1"
+                ).fetchone()
+                conn.close()
+                if row is not None:
+                    when = row["finished_at"] or row["started_at"]
+                    try:
+                        finished_dt = datetime.fromisoformat(when)
+                        age = (datetime.now(timezone.utc) - finished_dt).total_seconds()
+                        dash["last_run_id"] = row["id"]
+                        dash["last_run_age_seconds"] = round(age, 1)
+                    except ValueError:
+                        pass
+            payload["dashboard"] = dash
+        except Exception:  # pragma: no cover - never fail the health check
+            current_app.logger.exception("dashboard health probe failed")
+    return jsonify(payload), 200
 
 
 @bp.route("/load", methods=["POST"])

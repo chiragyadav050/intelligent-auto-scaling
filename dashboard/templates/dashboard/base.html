@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Testing Dashboard{% endblock %} · Cloud Auto-Scaling</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('dashboard.static', filename='css/dashboard.css') }}">
+</head>
+<body>
+  <header class="page-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">▱▰</span>
+      <div>
+        <p class="brand-eyebrow">Cloud Auto-Scaling</p>
+        <h1 class="brand-title">Testing Dashboard</h1>
+      </div>
+    </div>
+    <nav aria-label="Primary" class="primary-nav">
+      <a href="{{ url_for('dashboard.index') }}" class="{% if request.endpoint == 'dashboard.index' %}is-active{% endif %}">Overview</a>
+      <a href="{{ url_for('dashboard.runs_list') }}" class="{% if request.endpoint and request.endpoint.startswith('dashboard.run') %}is-active{% endif %}">Runs</a>
+      <a href="{{ url_for('dashboard.coverage') }}" class="{% if request.endpoint == 'dashboard.coverage' %}is-active{% endif %}">Coverage</a>
+      <a href="{{ url_for('dashboard.flaky') }}" class="{% if request.endpoint == 'dashboard.flaky' %}is-active{% endif %}">Flaky tests</a>
+      <a href="{{ url_for('dashboard.models') }}" class="{% if request.endpoint == 'dashboard.models' %}is-active{% endif %}">Model</a>
+    </nav>
+  </header>
+
+  <main class="page-main">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack" role="status" aria-live="polite">
+          {% for category, msg in messages %}
+            <p class="flash flash--{{ category }}">{{ msg }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="page-footer">
+    <p>Last updated <span id="last-updated">just now</span> · pytest + coverage.py · <a href="{{ url_for('dashboard.api_runs') }}">JSON</a></p>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+  <script src="{{ url_for('dashboard.static', filename='js/dashboard.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

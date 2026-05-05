@@ -1,0 +1,117 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Model performance{% endblock %}
+
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">Auto-scaling model</p>
+  <h2>Reactive · Predictive · Reinforcement Learning</h2>
+  <p>Evaluation snapshots produced by <code>autoscaler.policy_training.evaluate</code>, ingested into the dashboard.</p>
+</section>
+
+{% if not latest %}
+<section class="panel">
+  <p class="empty">No evaluations recorded yet.</p>
+  <p class="empty">Run <code>python -m dashboard ingest-eval</code> to import <code>reports/evaluation_report.json</code>.</p>
+</section>
+{% else %}
+
+{% set snap = latest.snapshot %}
+{% set row = latest.row %}
+
+<section class="kpi-grid">
+  <article class="kpi {{ 'kpi--good' if (snap.cost_savings_pct or 0) > 0 else 'kpi--bad' }}">
+    <p class="kpi-label">Cost savings vs reactive</p>
+    <p class="kpi-value">{{ '%+.1f'|format(snap.cost_savings_pct or 0) }}<span>%</span></p>
+    <p class="kpi-foot">pattern <strong>{{ snap.pattern }}</strong> · {{ snap.duration_steps }} steps</p>
+  </article>
+  <article class="kpi {{ 'kpi--good' if (snap.rl_vs_predictive.cost_savings_pct or 0) >= 0 else 'kpi--bad' }}">
+    <p class="kpi-label">vs predictive</p>
+    <p class="kpi-value">{{ '%+.1f'|format(snap.rl_vs_predictive.cost_savings_pct or 0) }}<span>%</span></p>
+    <p class="kpi-foot">cost delta against the predictor baseline</p>
+  </article>
+  <article class="kpi {{ 'kpi--bad' if snap.total_sla_violations else 'kpi--good' }}">
+    <p class="kpi-label">SLA violations (RL)</p>
+    <p class="kpi-value">{{ snap.total_sla_violations }}</p>
+    <p class="kpi-foot">over {{ snap.duration_steps }} simulated steps</p>
+  </article>
+  <article class="kpi">
+    <p class="kpi-label">Model fingerprint</p>
+    <p class="kpi-value" style="font-size: 1.1rem; font-family: var(--font-mono);">{{ (row.model_sha or 'untagged')[:12] }}</p>
+    <p class="kpi-foot">{{ row.recorded_at }}</p>
+  </article>
+</section>
+
+<section class="panel">
+  <header class="panel-header">
+    <h3>Strategy comparison · pattern <code>{{ snap.pattern }}</code></h3>
+    <p>Lower cost &amp; latency are better; SLA violations should be zero.</p>
+  </header>
+  <table class="data-table strategy-table">
+    <thead>
+      <tr>
+        <th>Strategy</th>
+        <th>Avg replicas</th>
+        <th>Avg latency</th>
+        <th>Max latency</th>
+        <th>Scaling events</th>
+        <th>SLA viol.</th>
+        <th>Total cost</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for s in snap.strategies %}
+      <tr class="{% if s.name == 'rl_agent' %}is-rl{% endif %}">
+        <td>
+          <strong>{{ s.name }}</strong>
+          {% if s.name == 'rl_agent' %}<span class="pill pill--running">live</span>{% endif %}
+        </td>
+        <td>{{ '%.2f'|format(s.avg_replicas) }}</td>
+        <td>{{ '%.1f'|format(s.avg_latency) }} ms</td>
+        <td>{{ '%.1f'|format(s.max_latency) }} ms</td>
+        <td>{{ s.total_scaling_events }}</td>
+        <td>
+          {% if s.sla_violations %}
+            <span class="pill pill--failed">{{ s.sla_violations }}</span>
+          {% else %}
+            <span class="pill pill--good">0</span>
+          {% endif %}
+        </td>
+        <td><span class="cost">${{ '{:,.0f}'.format(s.total_cost) }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <header class="panel-header">
+    <h3>Evaluation history</h3>
+    <p>Last {{ history|length }} ingest{{ '' if history|length == 1 else 's' }}</p>
+  </header>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>#</th><th>Recorded</th><th>Pattern</th><th>Steps</th>
+        <th>Cost savings</th><th>SLA viol.</th><th>Avg latency</th><th>Model</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for item in history %}
+      {% set r = item.row %}
+      <tr>
+        <td>#{{ r.id }}</td>
+        <td class="cell-meta">{{ r.recorded_at }}</td>
+        <td><code>{{ r.pattern or '—' }}</code></td>
+        <td>{{ r.duration_steps }}</td>
+        <td>{{ ('%+.1f%%'|format(r.cost_savings_pct)) if r.cost_savings_pct is not none else '—' }}</td>
+        <td>{{ r.sla_violations }}</td>
+        <td>{{ ('%.1f ms'|format(r.avg_latency)) if r.avg_latency is not none else '—' }}</td>
+        <td><code>{{ (r.model_sha or '—')[:12] }}</code></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

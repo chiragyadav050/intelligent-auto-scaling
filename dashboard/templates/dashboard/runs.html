@@ -1,0 +1,39 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Runs{% endblock %}
+
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">History</p>
+  <h2>All runs</h2>
+  <p>Append-only ledger of every recorded pytest invocation.</p>
+</section>
+
+<section class="panel">
+  {% if runs %}
+  <table class="data-table">
+    <thead>
+      <tr><th>#</th><th>Status</th><th>Trigger</th><th>Started</th><th>Total</th><th>Pass</th><th>Fail</th><th>Coverage</th><th>Duration</th><th>Git</th></tr>
+    </thead>
+    <tbody>
+      {% for run in runs %}
+      <tr>
+        <td><a href="{{ url_for('dashboard.run_detail', run_id=run.id) }}">#{{ run.id }}</a></td>
+        <td><span class="pill pill--{{ run.status }}">{{ run.status }}</span></td>
+        <td><span class="trigger-tag">{{ run.trigger }}</span></td>
+        <td class="cell-meta">{{ run.started_at }}</td>
+        <td>{{ run.total }}</td>
+        <td>{{ run.passed }}</td>
+        <td>{{ run.failed }}</td>
+        <td>{{ ('%.1f%%'|format(run.coverage_pct)) if run.coverage_pct is not none else '—' }}</td>
+        <td>{{ '%.2fs'|format((run.duration_ms or 0) / 1000) }}</td>
+        <td><code>{{ (run.git_sha or '—')[:8] }}</code></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No runs recorded yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Coverage{% endblock %}
+
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">Latest run</p>
+  <h2>Coverage</h2>
+  {% if run %}
+  <p>Run <a href="{{ url_for('dashboard.run_detail', run_id=run.id) }}">#{{ run.id }}</a> · overall <strong>{{ '%.2f'|format(run.coverage_pct or 0) }}%</strong></p>
+  {% else %}
+  <p>No runs recorded yet.</p>
+  {% endif %}
+</section>
+
+{% if coverage %}
+<section class="panel" aria-labelledby="cov-list-heading">
+  <header class="panel-header">
+    <h3 id="cov-list-heading">Modules, lowest coverage first</h3>
+    <p>{{ coverage|length }} files tracked</p>
+  </header>
+  <table class="data-table">
+    <thead>
+      <tr><th>Module</th><th>Statements</th><th>Missed</th><th>Branches</th><th>Coverage</th></tr>
+    </thead>
+    <tbody>
+    {% for c in coverage %}
+      <tr>
+        <td><code>{{ c.module_path }}</code></td>
+        <td>{{ c.statements }}</td>
+        <td>{{ c.missed }}</td>
+        <td>{{ c.branches }}</td>
+        <td>
+          <div class="bar">
+            <div class="bar-fill {{ 'bar-fill--bad' if (c.percent or 0) < 50 else ('bar-fill--mid' if (c.percent or 0) < 80 else '') }}" style="width: {{ '%.1f'|format(c.percent or 0) }}%"></div>
+            <span class="bar-label">{{ '%.1f'|format(c.percent or 0) }}%</span>
+          </div>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

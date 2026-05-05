@@ -1,0 +1,107 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Overview{% endblock %}
+
+{% block content %}
+<section class="hero" aria-labelledby="overview-heading">
+  <div>
+    <p class="eyebrow">Pulse</p>
+    <h2 id="overview-heading" class="hero-title">
+      {% if latest %}
+        {% if latest.status == 'passed' %}All systems green{% elif latest.status == 'failed' %}Tests failing{% else %}Run {{ latest.status }}{% endif %}
+      {% else %}
+        No runs yet
+      {% endif %}
+    </h2>
+    <p class="hero-sub">
+      {% if latest %}
+        Run #{{ latest.id }} · {{ latest.passed }}/{{ latest.total }} passing · {{ '%.1f'|format(latest.coverage_pct or 0) }}% coverage
+      {% else %}
+        Trigger a run via the CLI: <code>python -m dashboard run</code>
+      {% endif %}
+    </p>
+  </div>
+  <div class="hero-aside">
+    {% if latest %}
+    <div class="hero-meta">
+      <p><span>git</span> <code>{{ (latest.git_sha or '—')[:8] }}</code></p>
+      <p><span>started</span> {{ latest.started_at }}</p>
+      <p><span>duration</span> {{ '%.2f'|format((latest.duration_ms or 0) / 1000) }}s</p>
+    </div>
+    {% endif %}
+    <form action="{{ url_for('dashboard.trigger_run_form') }}" method="post" class="trigger-form">
+      <button type="submit" class="trigger-btn" id="trigger-run-btn">
+        <span class="trigger-dot" aria-hidden="true"></span>
+        Run tests now
+      </button>
+      <p class="trigger-hint" id="trigger-status">Polling for queue activity…</p>
+    </form>
+  </div>
+</section>
+
+{% if latest %}
+<section class="kpi-grid" aria-label="Key metrics">
+  <article class="kpi kpi--{{ 'good' if latest.status == 'passed' else 'bad' }}">
+    <p class="kpi-label">Pass rate</p>
+    <p class="kpi-value">{{ '%.1f'|format(100 * latest.passed / latest.total) if latest.total else '0.0' }}<span>%</span></p>
+    <p class="kpi-foot">{{ latest.passed }} of {{ latest.total }}</p>
+  </article>
+  <article class="kpi kpi--{{ 'bad' if latest.failed else 'good' }}">
+    <p class="kpi-label">Failures</p>
+    <p class="kpi-value">{{ latest.failed }}</p>
+    <p class="kpi-foot">errors {{ latest.errors }} · skipped {{ latest.skipped }}</p>
+  </article>
+  <article class="kpi">
+    <p class="kpi-label">Coverage</p>
+    <p class="kpi-value">{{ '%.1f'|format(latest.coverage_pct or 0) }}<span>%</span></p>
+    <p class="kpi-foot">across all tracked modules</p>
+  </article>
+  <article class="kpi">
+    <p class="kpi-label">Duration</p>
+    <p class="kpi-value">{{ '%.1f'|format((latest.duration_ms or 0) / 1000) }}<span>s</span></p>
+    <p class="kpi-foot">last wall-clock</p>
+  </article>
+</section>
+
+<section class="panel" aria-labelledby="trend-heading">
+  <header class="panel-header">
+    <h3 id="trend-heading">Run history</h3>
+    <p>Last {{ runs|length }} runs · pass rate &amp; coverage</p>
+  </header>
+  <div class="chart-frame">
+    <canvas id="trend-chart" height="220"></canvas>
+  </div>
+</section>
+{% endif %}
+
+<section class="panel" aria-labelledby="recent-heading">
+  <header class="panel-header">
+    <h3 id="recent-heading">Recent runs</h3>
+    <a class="link-cta" href="{{ url_for('dashboard.runs_list') }}">All runs →</a>
+  </header>
+  {% if runs %}
+  <table class="data-table">
+    <thead>
+      <tr><th>#</th><th>Status</th><th>Started</th><th>Total</th><th>Pass</th><th>Fail</th><th>Skip</th><th>Coverage</th><th>Duration</th></tr>
+    </thead>
+    <tbody>
+      {% for run in runs %}
+      <tr>
+        <td><a href="{{ url_for('dashboard.run_detail', run_id=run.id) }}">#{{ run.id }}</a></td>
+        <td><span class="pill pill--{{ run.status }}">{{ run.status }}</span></td>
+        <td class="cell-meta">{{ run.started_at }}</td>
+        <td>{{ run.total }}</td>
+        <td>{{ run.passed }}</td>
+        <td>{{ run.failed }}</td>
+        <td>{{ run.skipped }}</td>
+        <td>{{ ('%.1f%%'|format(run.coverage_pct)) if run.coverage_pct is not none else '—' }}</td>
+        <td>{{ '%.2fs'|format((run.duration_ms or 0) / 1000) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No runs recorded yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

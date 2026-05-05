@@ -1,0 +1,90 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Run #{{ run.id }}{% endblock %}
+
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow"><a href="{{ url_for('dashboard.runs_list') }}">← All runs</a></p>
+  <h2>Run #{{ run.id }} <span class="pill pill--{{ run.status }}">{{ run.status }}</span></h2>
+  <p class="cell-meta">
+    started {{ run.started_at }} ·
+    finished {{ run.finished_at }} ·
+    git <code>{{ (run.git_sha or '—')[:12] }}</code> ·
+    trigger <span class="trigger-tag">{{ run.trigger }}</span>
+  </p>
+</section>
+
+<section class="kpi-grid kpi-grid--compact">
+  <article class="kpi"><p class="kpi-label">Total</p><p class="kpi-value">{{ run.total }}</p></article>
+  <article class="kpi kpi--good"><p class="kpi-label">Passed</p><p class="kpi-value">{{ run.passed }}</p></article>
+  <article class="kpi kpi--{{ 'bad' if run.failed else 'good' }}"><p class="kpi-label">Failed</p><p class="kpi-value">{{ run.failed }}</p></article>
+  <article class="kpi"><p class="kpi-label">Skipped</p><p class="kpi-value">{{ run.skipped }}</p></article>
+  <article class="kpi"><p class="kpi-label">Errors</p><p class="kpi-value">{{ run.errors }}</p></article>
+  <article class="kpi"><p class="kpi-label">Coverage</p><p class="kpi-value">{{ ('%.1f'|format(run.coverage_pct)) if run.coverage_pct is not none else '—' }}<span>%</span></p></article>
+  <article class="kpi"><p class="kpi-label">Duration</p><p class="kpi-value">{{ '%.2f'|format((run.duration_ms or 0) / 1000) }}<span>s</span></p></article>
+</section>
+
+{% if failures %}
+<section class="panel" aria-labelledby="failures-heading">
+  <header class="panel-header">
+    <h3 id="failures-heading">Failures</h3>
+    <p>{{ failures|length }} failing test{{ '' if failures|length == 1 else 's' }}</p>
+  </header>
+  {% for f in failures %}
+  <details class="failure">
+    <summary>
+      <span class="pill pill--{{ f.outcome }}">{{ f.outcome }}</span>
+      <code>{{ f.nodeid }}</code>
+      <span class="failure-meta">{{ '%.2fs'|format(f.duration_ms / 1000) }}</span>
+    </summary>
+    {% if f.error_message %}<p class="error-message">{{ f.error_message }}</p>{% endif %}
+    {% if f.error_trace %}<pre class="trace">{{ f.error_trace }}</pre>{% endif %}
+  </details>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="panel" aria-labelledby="slowest-heading">
+  <header class="panel-header">
+    <h3 id="slowest-heading">Slowest tests</h3>
+    <p>Top {{ slowest|length }}</p>
+  </header>
+  <table class="data-table">
+    <thead><tr><th>Duration</th><th>Outcome</th><th>Test</th></tr></thead>
+    <tbody>
+    {% for t in slowest %}
+      <tr>
+        <td><strong>{{ '%.3fs'|format(t.duration_ms / 1000) }}</strong></td>
+        <td><span class="pill pill--{{ t.outcome }}">{{ t.outcome }}</span></td>
+        <td><code>{{ t.nodeid }}</code></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel" aria-labelledby="cov-heading">
+  <header class="panel-header">
+    <h3 id="cov-heading">Per-module coverage</h3>
+    <p>{{ coverage|length }} files</p>
+  </header>
+  <table class="data-table">
+    <thead><tr><th>Module</th><th>Statements</th><th>Missed</th><th>Coverage</th></tr></thead>
+    <tbody>
+    {% for c in coverage %}
+      <tr>
+        <td><code>{{ c.module_path }}</code></td>
+        <td>{{ c.statements }}</td>
+        <td>{{ c.missed }}</td>
+        <td>
+          <div class="bar">
+            <div class="bar-fill" style="width: {{ '%.1f'|format(c.percent or 0) }}%"></div>
+            <span class="bar-label">{{ '%.1f'|format(c.percent or 0) }}%</span>
+          </div>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Flaky tests{% endblock %}
+
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">Stability</p>
+  <h2>Flaky tests</h2>
+  <p>Score is transitions ÷ (run_count − 1). A test that flips on every run scores 1.0.</p>
+</section>
+
+<section class="panel">
+  {% if flaky %}
+  <table class="data-table">
+    <thead>
+      <tr><th>Test</th><th>Runs</th><th>Failures</th><th>Transitions</th><th>Score</th></tr>
+    </thead>
+    <tbody>
+    {% for f in flaky %}
+      <tr>
+        <td><code>{{ f.nodeid }}</code></td>
+        <td>{{ f.run_count }}</td>
+        <td>{{ f.fail_count }}</td>
+        <td>{{ f.transitions }}</td>
+        <td>
+          <div class="bar">
+            <div class="bar-fill {{ 'bar-fill--bad' if f.flake_score >= 0.3 else ('bar-fill--mid' if f.flake_score > 0 else '') }}" style="width: {{ '%.0f'|format(f.flake_score * 100) }}%"></div>
+            <span class="bar-label">{{ '%.2f'|format(f.flake_score) }}</span>
+          </div>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">Not enough run history yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

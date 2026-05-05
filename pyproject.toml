@@ -1,0 +1,44 @@
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config",
+    "-m",
+    "not slow and not requires_aws",
+]
+markers = [
+    "unit: fast, isolated unit tests (default)",
+    "integration: tests that exercise multiple modules together",
+    "slow: long-running tests, excluded by default",
+    "requires_aws: tests that need live AWS resources, excluded by default",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["app", "autoscaler", "data_collection", "dashboard"]
+omit = [
+    "tests/*",
+    ".venv/*",
+    "**/__main__.py",
+    "**/migrations/*",
+]
+
+[tool.coverage.report]
+precision = 2
+show_missing = true
+skip_covered = false
+exclude_lines = [
+    "pragma: no cover",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+]
+
+[tool.coverage.json]
+output = "coverage.json"
+pretty_print = false

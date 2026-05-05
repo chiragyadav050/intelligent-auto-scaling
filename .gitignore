@@ -60,3 +60,13 @@ reports/*.json
 reports/*.csv
 evaluation_report.json
 
+# Dashboard artifacts
+instance/
+dashboard.db
+dashboard.db-journal
+dashboard.db-wal
+dashboard.db-shm
+coverage.json
+json-report.json
+htmlcov/
+

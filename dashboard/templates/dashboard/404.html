@@ -1,0 +1,13 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Not found{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">404</p>
+    <h2 class="hero-title">That run doesn't exist</h2>
+    <p class="hero-sub">Try the <a href="{{ url_for('dashboard.runs_list') }}">runs list</a> or the <a href="{{ url_for('dashboard.index') }}">overview</a>.</p>
+  </div>
+</section>
+{% endblock %}
