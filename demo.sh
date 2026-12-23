@@ -302,9 +302,9 @@ ${C_BOLD}Server controls:${C_RESET}
 
 ${C_BOLD}Numbers to memorize:${C_RESET}
 
-  • ${C_BOLD}178${C_RESET} total tests, all passing in ~10 seconds
+  • ${C_BOLD}183${C_RESET} total tests, all passing in ~10 seconds
   • ${C_BOLD}38.75%${C_RESET} code coverage (with visible 0% gap on app/)
-  • ${C_BOLD}82.2%${C_RESET} cost savings (RL agent vs reactive baseline)
+  • ${C_BOLD}66%${C_RESET} fewer scaling events than the HPA formula (simulated)
   • ${C_BOLD}2 vs 11${C_RESET} servers used (RL vs reactive)
   • ${C_BOLD}50,000${C_RESET} timesteps the RL agent was trained for
 

@@ -120,6 +120,9 @@ class RLConfig:
     cost_weight: float = float(os.getenv("RL_COST_WEIGHT", "0.3"))
     oscillation_penalty: float = float(os.getenv("RL_OSCILLATION_PENALTY", "0.5"))
     # Environment
+    # Traces are recorded as CPU % on 2 pods. Scaling them up makes the peak
+    # need ~10+ pods, so the agent has a real scaling problem to solve.
+    load_scale: float = float(os.getenv("RL_LOAD_SCALE", "4.0"))
     sla_latency_ms: float = float(os.getenv("RL_SLA_LATENCY_MS", "500.0"))
     optimal_cpu_low: float = float(os.getenv("RL_OPTIMAL_CPU_LOW", "60.0"))
     optimal_cpu_high: float = float(os.getenv("RL_OPTIMAL_CPU_HIGH", "75.0"))

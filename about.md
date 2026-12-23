@@ -14,7 +14,7 @@ The standard way to do this is **threshold rules**: "if CPU > 70%, add a server.
 
 1. **Real-time monitoring** — watches CPU, memory, network traffic, request latency every second.
 2. **An LSTM neural network** — predicts future traffic 15-30 minutes ahead so it can scale BEFORE the spike hits.
-3. **A Reinforcement Learning agent** (PPO algorithm) — has been trained on 50,000 simulated scenarios to learn: *"given the current state, should I add a server, remove one, or do nothing?"* Its goal is **lowest cost while still meeting the latency promise (the SLA)**.
+3. **A Reinforcement Learning agent** (PPO algorithm) — has been trained for 400,000 simulated steps to learn: *"given the current state, should I add a server, remove one, or do nothing?"* Its goal is **lowest cost while still meeting the latency promise (the SLA)**.
 4. **Safety mechanisms** — circuit breakers that fall back to dumb rules if the AI does something insane.
 
 The project ships ~90 Python modules across 18 sub-systems. It's a real engineering codebase, not a toy.
@@ -23,7 +23,7 @@ The project ships ~90 Python modules across 18 sub-systems. It's a real engineer
 
 ## What "running tests" actually does
 
-When you click **Run tests now**, the dashboard runs **178 automated tests** that act as a quality check. Each test is a tiny Python function that says: *"if I give this module these inputs, it should produce this output."* If even one test fails, you've broken something.
+When you click **Run tests now**, the dashboard runs **183 automated tests** that act as a quality check. Each test is a tiny Python function that says: *"if I give this module these inputs, it should produce this output."* If even one test fails, you've broken something.
 
 Here's exactly what gets tested, grouped by what each test file checks:
 
@@ -43,7 +43,7 @@ Here's exactly what gets tested, grouped by what each test file checks:
 | `test_metric_snapshot.py` | 8 | The data structure holding "current state" | Foundation everything else builds on |
 | `tests/dashboard/*` | 52 | The dashboard you're presenting | Self-validating |
 
-**Total: 178 tests, ~10 seconds to run all of them.**
+**Total: 183 tests, ~10 seconds to run all of them.**
 
 ---
 
@@ -58,13 +58,13 @@ Browser                Flask                 Queue thread          Pytest subpro
    |                     |-- enqueue(req) ----> |                         |                     |
    |  <-- 202 queued ----|                       |                         |                     |
    |                     |                       |-- spawn subprocess --> |                     |
-   |  (poll /api/health  |                       |                         |-- run 178 tests    |
+   |  (poll /api/health  |                       |                         |-- run 183 tests    |
    |    every 4 sec)     |                       |                         |   collect JSON      |
    |                     |                       |                         |   collect coverage  |
    |                     |                       |  <-- exit code, JSON ---|                     |
    |                     |                       |-- parse, fingerprint --|                     |
    |                     |                       |-- BEGIN TRANSACTION -------------------> ATOMIC
-   |                     |                       |    insert run row, 178 test_results,        |
+   |                     |                       |    insert run row, 183 test_results,        |
    |                     |                       |    87 coverage rows, update flaky_index     |
    |                     |                       |-- COMMIT ----------------------------------> |
    |  <-- (auto reload)--|                       |                         |                     |
@@ -75,8 +75,8 @@ Browser                Flask                 Queue thread          Pytest subpro
 1. You click the button → browser sends a POST request to Flask.
 2. Flask drops the request into a **single-flight queue** (only one run can happen at a time — prevents corrupting the database) and immediately responds "queued".
 3. A **background worker thread** picks the request up and **launches pytest in a separate Python process**. Why a separate process? Because pytest mutates global state. If we ran it in the same process as Flask, Flask itself would get corrupted. Subprocess = bulletproof isolation.
-4. Pytest runs all 178 tests, and two plugins capture structured output: `pytest-json-report` writes the test results as JSON, `pytest-cov` writes line-by-line code coverage as JSON.
-5. The worker reads both JSON files, parses them, and writes everything to SQLite **inside a single transaction** — all 178 test rows + coverage data + run summary commit together, or none of them do. No half-written history.
+4. Pytest runs all 183 tests, and two plugins capture structured output: `pytest-json-report` writes the test results as JSON, `pytest-cov` writes line-by-line code coverage as JSON.
+5. The worker reads both JSON files, parses them, and writes everything to SQLite **inside a single transaction** — all 183 test rows + coverage data + run summary commit together, or none of them do. No half-written history.
 6. While all this is happening, your browser is **polling every 4 seconds** asking "is it done yet?" The button stays disabled, the dot pulses, the status text shows live elapsed time.
 7. When the worker finishes, the next poll sees `in_flight: false` → JavaScript reloads the page → the new run appears at the top.
 
@@ -102,7 +102,7 @@ Browser                Flask                 Queue thread          Pytest subpro
 
 ### Q: "What's the model performance tab?"
 
-> "That's the auto-scaler-specific tab. The system supports three scaling strategies. The `reactive` baseline uses simple thresholds — CPU > 70%, scale up. The `predictive` strategy uses an LSTM forecast. The `rl_agent` is our reinforcement learning model trained with PPO. We need to verify the AI is actually beating the simpler strategies — and the dashboard shows us: 82.2% cost savings versus reactive, but with 1 SLA violation. That tradeoff is the real engineering decision: is one violation worth the savings? The dashboard makes that decision visible."
+> "That's the auto-scaler-specific tab. The system compares several scaling strategies. The `threshold` baseline uses simple thresholds — CPU > 70%, scale up. The `hpa` strategy uses the Kubernetes formula. The `rl_agent` is our reinforcement learning model trained with PPO. We need to verify the AI is actually beating the simpler strategies — and the dashboard shows us the honest answer: 16% fewer pod-hours than threshold rules, and about the same as Kubernetes HPA with 66% fewer scaling events. HPA still has slightly fewer SLA violations. The dashboard makes that trade-off visible."
 
 ### Q: "Why SQLite? Why not a real database?"
 
@@ -114,13 +114,13 @@ Browser                Flask                 Queue thread          Pytest subpro
 
 ### Q: "How does the AI actually decide when to scale?"
 
-> "It's a Reinforcement Learning agent — specifically PPO, Proximal Policy Optimization. It was trained in a simulator that mimics 21 different traffic patterns. Every time it made a scaling decision, the simulator gave it a reward score: positive for keeping latency low and cost low, negative for SLA violations. After 50,000 timesteps, the agent learned a policy — a function that maps `(current state) → (best action)`. At inference time it just feeds the live metrics in and outputs an action: scale up, scale down, or hold."
+> "It's a Reinforcement Learning agent — specifically PPO, Proximal Policy Optimization. It was trained in a simulator that mimics 21 different traffic patterns. Every time it made a scaling decision, the simulator gave it a reward score: positive for keeping latency low and cost low, negative for SLA violations. After 400,000 timesteps, the agent learned a policy — a function that maps `(current state) → (best action)`. At inference time it just feeds the live metrics in and outputs an action: scale up, scale down, or hold."
 
 ---
 
 ## The 30-second elevator pitch
 
-> "Cloud servers cost real money — even small companies waste tens of thousands a month from over-provisioning. Standard auto-scaling uses dumb threshold rules that always overshoot. This project replaces those rules with a reinforcement learning agent that's been trained to balance cost against latency in 50,000 simulated traffic patterns. To make sure the system is reliable enough to actually trust with production servers, I built an automated testing dashboard that runs 178 tests on every change, tracks coverage, catches flaky tests, and even monitors the RL model's performance over time. The result: an AI scaling system that saves 82% on cost compared to the standard approach, with measurable proof that the underlying code is solid."
+> "Cloud servers cost real money — even small companies waste tens of thousands a month from over-provisioning. Standard auto-scaling uses dumb threshold rules that always overshoot. This project replaces those rules with a reinforcement learning agent that's been trained to balance cost against latency over 400,000 simulated steps. To make sure the system is reliable enough to actually trust with production servers, I built an automated testing dashboard that runs 183 tests on every change, tracks coverage, catches flaky tests, and even monitors the RL model's performance over time. The result: in simulation, the agent matches Kubernetes HPA on resource use with 66% fewer scaling events."
 
 ---
 

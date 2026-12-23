@@ -84,6 +84,7 @@ class PolicyTrainer:
             env=train_env,
             config=self._rl_config,
             algorithm=algo,
+            seed=seed,
         )
 
         # 3. Train

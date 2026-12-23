@@ -40,6 +40,7 @@ class ScalingAgent:
         env: Any,
         config: Optional[RLConfig] = None,
         algorithm: Optional[str] = None,
+        seed: Optional[int] = None,
     ):
         """
         Args:
@@ -56,6 +57,7 @@ class ScalingAgent:
         self._config = config or RLConfig()
         self._algo_name = (algorithm or self._config.algorithm).lower()
         self._env = env
+        self._seed = seed
         self._model = self._build_model()
 
         logger.info(
@@ -72,7 +74,8 @@ class ScalingAgent:
             "learning_rate": self._config.learning_rate,
             "gamma": self._config.gamma,
             "verbose": 0,
-            "device": "auto",
+            "seed": self._seed,
+            "device": "cpu",
         }
 
         if self._algo_name == "ppo":
@@ -120,7 +123,7 @@ class ScalingAgent:
         callbacks = []
         if eval_env is not None:
             stop_callback = StopTrainingOnNoModelImprovement(
-                max_no_improvement_evals=5, verbose=1
+                max_no_improvement_evals=8, min_evals=10, verbose=0
             )
             eval_callback = EvalCallback(
                 eval_env,

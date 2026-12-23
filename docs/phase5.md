@@ -24,7 +24,7 @@ Phase 5 adds six new modules and extends the K8s controller:
 3. **Policy Training (policy_training/)**
    - End-to-end training pipeline with rotating traffic environments
    - EvalCallback with early stopping on reward plateau
-   - 3-way evaluation: Reactive HPA vs Predictive LSTM vs RL Agent
+   - 3-way evaluation: Static vs Threshold vs HPA vs RL Agent
 
 4. **Policy Inference (policy_inference/)**
    - Real-time inference service for production use
@@ -194,7 +194,7 @@ Detailed component breakdown
 
    **Strategies**:
    - Reactive: threshold-based HPA (scale up >70% CPU, down <40% CPU)
-   - Predictive: Phase 4 ScalingEngine with LSTM predictions
+   - HPA: Kubernetes formula with 5-minute scale-down stabilisation
    - RL Agent: trained PPO/DQN policy
 
    **Metrics Compared**:
@@ -309,7 +309,7 @@ Training workflow
 
 3. Evaluate Policy (on-demand)
    └─> compare_strategies() runs 3-way comparison
-   └─> Reactive HPA vs Predictive LSTM vs RL Agent
+   └─> Static vs Threshold vs HPA vs RL Agent
    └─> Reports cost savings, latency, SLA violations
 
 4. Deploy to Production (manual)
@@ -332,23 +332,19 @@ Training test (10,000 timesteps, PPO):
 - Mean reward: 300.615
 - Policy saved successfully
 
-3-way comparison on daily traffic (288 steps):
+Superseded. That first policy never scaled, so its results were discarded.
 
-| Metric              | Reactive | Predictive | RL Agent |
-|---------------------|----------|------------|----------|
-| Scaling Events      | 18       | 1          | 0        |
-| Avg Replicas        | 11.22    | 2.71       | 2.0      |
-| Max Replicas        | 20       | 3          | 2        |
-| Avg CPU %           | 22.12    | 41.64      | 57.45    |
-| Avg Latency (ms)    | 124.93   | 124.93     | 155.91   |
-| Max Latency (ms)    | 223.34   | 223.34     | 991.56   |
-| SLA Violations      | 0        | 0          | 1        |
-| Total Cost          | 16160    | 3905       | 2870     |
+Current policy (400k timesteps, 30 held-out traces, 4,530 steps):
 
-- RL vs Reactive: 82.2% cost savings
-- RL vs Predictive: 26.5% cost savings
-- Note: With only 10k training steps the agent is under-trained.
-  100k+ timesteps significantly improve latency and SLA compliance.
+| Strategy | Avg replicas | Pod-hours | SLA violations | p95 latency | Scaling events |
+|---|---|---|---|---|---|
+| Static, 2 replicas | 2.00 | 755 | 58.83% | 1002 ms | 0 |
+| Static, sized for peak | 9.00 | 3,398 | 0.00% | 274 ms | 0 |
+| Threshold (70% / 30%) | 6.96 | 2,626 | 1.66% | 221 ms | 308 |
+| Kubernetes HPA formula | 5.80 | 2,189 | 0.62% | 257 ms | 707 |
+| **RL agent (PPO)** | **5.84** | **2,205** | **0.73%** | **281 ms** | **240** |
+
+The agent matches the Kubernetes HPA formula on resource use (within 1%) with 66% fewer scaling events, and uses 16% fewer pod-hours than threshold rules with fewer SLA violations. It does not beat HPA on cost or SLA.
 
 Integration with previous phases
 ---------------------------------

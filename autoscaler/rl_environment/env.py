@@ -27,6 +27,10 @@ from gymnasium import spaces
 
 from autoscaler.collector.base import MetricSnapshot
 from autoscaler.predictor.result import PredictionResult
+from autoscaler.rl_environment.cluster_model import (
+    effective_load,
+    latency_ms,
+)
 from autoscaler.rl_environment.reward import RewardCalculator
 from autoscaler.rl_environment.state import StateBuilder, STATE_DIM
 from autoscaler.config.settings import RLConfig, ScalingConfig
@@ -60,6 +64,7 @@ class KubeScalingEnv(gym.Env):
         predictions: Optional[List[PredictionResult]] = None,
         rl_config: Optional[RLConfig] = None,
         scaling_config: Optional[ScalingConfig] = None,
+        random_start: bool = False,
     ):
         """
         Args:
@@ -68,6 +73,8 @@ class KubeScalingEnv(gym.Env):
             predictions: Corresponding LSTM predictions (optional).
             rl_config: RL hyperparameters and reward weights.
             scaling_config: Min/max pod bounds.
+            random_start: Start episodes at a random pod count (training
+                only) so the agent sees over- and under-provisioned states.
         """
         super().__init__()
 
@@ -95,6 +102,7 @@ class KubeScalingEnv(gym.Env):
         )
 
         # Episode state
+        self._random_start = random_start
         self._step_idx = 0
         self._current_pods = self._min_pods
         self._episode_rewards: List[float] = []
@@ -119,7 +127,11 @@ class KubeScalingEnv(gym.Env):
         super().reset(seed=seed)
 
         self._step_idx = 0
-        self._current_pods = self._min_pods
+        self._current_pods = (
+            int(self.np_random.integers(self._min_pods, self._max_pods + 1))
+            if self._random_start
+            else self._min_pods
+        )
         self._episode_rewards = []
         self._episode_actions = []
         self._state_builder.reset()
@@ -130,13 +142,13 @@ class KubeScalingEnv(gym.Env):
             obs = np.zeros(STATE_DIM, dtype=np.float32)
             return obs, {}
 
-        snapshot = self._traffic[0]
+        snapshot = self._simulate(self._traffic[0])
         prediction = (
             self._predictions[0] if self._predictions else None
         )
 
         obs = self._state_builder.build(snapshot, prediction)
-        return obs, {"pod_count": self._current_pods}
+        return obs, self._info(snapshot, 0)
 
     def step(
         self, action: int
@@ -149,109 +161,82 @@ class KubeScalingEnv(gym.Env):
         Returns:
             observation, reward, terminated, truncated, info
         """
-        delta = ACTION_MAP[int(action)]
+        return self._advance(
+            self._current_pods + ACTION_MAP[int(action)], int(action)
+        )
 
-        # Apply action: adjust pod count within bounds
+    def step_to(
+        self, target_pods: int
+    ) -> Tuple[np.ndarray, float, bool, bool, Dict[str, Any]]:
+        """Jump straight to ``target_pods``.
+
+        Lets rule-based baselines (e.g. HPA) run in this exact simulator
+        without being restricted to the agent's +/-2 action space.
+        """
+        return self._advance(target_pods, action=None)
+
+    def _advance(
+        self, target_pods: int, action: Optional[int]
+    ) -> Tuple[np.ndarray, float, bool, bool, Dict[str, Any]]:
         prev_pods = self._current_pods
         self._current_pods = int(
-            np.clip(
-                self._current_pods + delta,
-                self._min_pods,
-                self._max_pods,
-            )
+            np.clip(target_pods, self._min_pods, self._max_pods)
         )
         actual_delta = self._current_pods - prev_pods
 
-        # Advance to next timestep
+        # The decision was made on the previous observation; it is judged
+        # on the traffic that arrives next.
         self._step_idx += 1
-        terminated = self._step_idx >= len(self._traffic)
-
-        if terminated:
+        if self._step_idx >= len(self._traffic):
             obs = np.zeros(STATE_DIM, dtype=np.float32)
-            reward = 0.0
-            info = self._episode_info()
-            return obs, reward, True, False, info
+            return obs, 0.0, True, False, self._episode_info()
 
-        # Get current traffic snapshot
-        snapshot = self._traffic[self._step_idx]
+        snapshot = self._simulate(self._traffic[self._step_idx])
         prediction = (
             self._predictions[self._step_idx]
             if self._step_idx < len(self._predictions)
             else None
         )
+        obs = self._state_builder.build(snapshot, prediction)
 
-        # Simulate the effect of the current pod count on metrics
-        effective_cpu = self._simulate_effective_cpu(
-            snapshot.cpu_utilization, self._current_pods
-        )
-        effective_latency = self._simulate_latency(
-            effective_cpu, snapshot.response_latency
-        )
-
-        # Build state from the *simulated* metrics
-        simulated_snapshot = MetricSnapshot(
-            timestamp=snapshot.timestamp,
-            cpu_utilization=effective_cpu,
-            memory_usage=snapshot.memory_usage
-            * (2 / max(1, self._current_pods)),
-            request_rate=snapshot.request_rate,
-            network_in=snapshot.network_in,
-            network_out=snapshot.network_out,
-            pod_count=self._current_pods,
-            response_latency=effective_latency,
-        )
-
-        obs = self._state_builder.build(simulated_snapshot, prediction)
-
-        # Calculate reward
         reward = self._reward_calc.calculate(
-            cpu=effective_cpu,
-            memory=simulated_snapshot.memory_usage,
-            latency_ms=effective_latency,
+            cpu=snapshot.cpu_utilization,
+            memory=snapshot.memory_usage,
+            latency_ms=snapshot.response_latency,
             pod_count=self._current_pods,
             max_pods=self._max_pods,
             action_delta=actual_delta,
         )
-
         self._episode_rewards.append(reward)
-        self._episode_actions.append(int(action))
+        self._episode_actions.append(2 if action is None else action)
+        return obs, reward, False, False, self._info(snapshot, actual_delta)
 
-        info = {
+    def _simulate(self, raw: MetricSnapshot) -> MetricSnapshot:
+        """Metrics the cluster would report with the current pod count."""
+        scale = self._rl_config.load_scale
+        cpu = effective_load(raw.cpu_utilization * scale, self._current_pods)
+        return MetricSnapshot(
+            timestamp=raw.timestamp,
+            cpu_utilization=cpu,
+            memory_usage=effective_load(
+                raw.memory_usage * scale, self._current_pods
+            ),
+            request_rate=raw.request_rate,
+            network_in=raw.network_in,
+            network_out=raw.network_out,
+            pod_count=self._current_pods,
+            response_latency=latency_ms(cpu, raw.response_latency),
+        )
+
+    def _info(self, snapshot: MetricSnapshot, delta: int) -> Dict[str, Any]:
+        return {
             "pod_count": self._current_pods,
-            "effective_cpu": round(effective_cpu, 2),
-            "effective_latency": round(effective_latency, 2),
-            "action_delta": actual_delta,
+            "effective_cpu": snapshot.cpu_utilization,
+            "effective_memory": snapshot.memory_usage,
+            "effective_latency": snapshot.response_latency,
+            "action_delta": delta,
             "step": self._step_idx,
         }
-
-        return obs, reward, False, False, info
-
-    def _simulate_effective_cpu(
-        self, raw_cpu: float, pods: int
-    ) -> float:
-        """Simulate how CPU distributes across pods.
-
-        More pods means each pod handles less load.
-        Baseline assumes the raw_cpu was measured at 2 pods.
-        """
-        base_pods = 2
-        effective = raw_cpu * (base_pods / max(1, pods))
-        return float(np.clip(effective, 0.0, 100.0))
-
-    def _simulate_latency(
-        self, cpu_pct: float, base_latency: float
-    ) -> float:
-        """Simulate latency as a function of CPU load.
-
-        Latency degrades non-linearly as CPU approaches 100%.
-        """
-        if cpu_pct >= 95:
-            return base_latency * 5.0
-        elif cpu_pct >= 80:
-            return base_latency * (1.0 + (cpu_pct - 80) / 10.0)
-        elif cpu_pct >= 60:
-            return base_latency * (1.0 + (cpu_pct - 60) / 40.0)
-        return base_latency
 
     def _episode_info(self) -> Dict[str, Any]:
         """Compile episode-level statistics."""

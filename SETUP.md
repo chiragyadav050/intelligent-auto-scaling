@@ -75,7 +75,7 @@ Expected output: `Initialised dashboard database at instance/dashboard.db`
 python -m pytest -q
 ```
 
-Expected: `178 passed in ~5s`. If you see this, **the project is ready to demo**.
+Expected: `183 passed in ~5s`. If you see this, **the project is ready to demo**.
 
 ---
 
@@ -122,11 +122,11 @@ python -m dashboard --db instance/dashboard.db run --trigger cli
 
 Expected output:
 ```
-Run #X  status=passed  total=178 passed=178 failed=0 skipped=0 errors=0  coverage=37.02%
+Run #X  status=passed  total=183 passed=183 failed=0 skipped=0 errors=0  coverage=37.02%
 Duration: 7.85s
 ```
 
-> "178 tests, 100% pass rate, 37% coverage, finished in under 8 seconds. Now let's see this in the UI."
+> "183 tests, 100% pass rate, 37% coverage, finished in under 8 seconds. Now let's see this in the UI."
 
 ---
 
@@ -149,13 +149,13 @@ Wait until you see `Running on http://127.0.0.1:5000`. **Open the browser to `ht
 
 **Point at the screen:**
 
-> "This is the overview. The hero shows the most recent run — 'All systems green', 178 of 178 tests passing, 37% coverage. The four KPI cards on the left show pass rate, failures, coverage, and duration. The chart below it is **historical** — every run we've ever recorded, with pass rate as the green area and coverage as the dashed amber line. So if coverage starts dropping, you see it instantly."
+> "This is the overview. The hero shows the most recent run — 'All systems green', 183 of 183 tests passing, 37% coverage. The four KPI cards on the left show pass rate, failures, coverage, and duration. The chart below it is **historical** — every run we've ever recorded, with pass rate as the green area and coverage as the dashed amber line. So if coverage starts dropping, you see it instantly."
 
 > "And the orange button on the right — 'Run tests now' — actually triggers a full pytest invocation through the queue. Watch."
 
 **Click "Run tests now".**
 
-> "The button just disabled itself, the dot is pulsing. The status text now says 'Running (manual)'. Underneath, we're actually running the entire 178-test suite again. The page polls the API every 4 seconds, and when the run finishes, the page reloads automatically and you'll see the new run at the top of the table."
+> "The button just disabled itself, the dot is pulsing. The status text now says 'Running (manual)'. Underneath, we're actually running the entire 183-test suite again. The page polls the API every 4 seconds, and when the run finishes, the page reloads automatically and you'll see the new run at the top of the table."
 
 Wait ~10 seconds for the run to complete and the page to refresh.
 
@@ -183,9 +183,9 @@ Wait ~10 seconds for the run to complete and the page to refresh.
 
 > "Now the auto-scaling-specific tab. The system supports three scaling strategies: **reactive** (raw threshold-based scaling), **predictive** (LSTM-based forecasting), and an **RL agent** trained with PPO. We need to know if the RL agent is actually beating the baselines."
 
-> "Up top: cost savings vs reactive — **+82.2%**. SLA violations: 1. Model fingerprint — that's a SHA-256 of the policy artifacts, so every evaluation is tagged with the exact model version it ran against."
+> "Up top: pod-hours vs the threshold baseline, **16% lower**. SLA violations: 33 of 4,530 steps. Model fingerprint: a SHA-256 of the policy artifacts, so every evaluation is tagged with the exact model version it ran against."
 
-> "The table below it puts all three head-to-head: avg replicas, avg latency, max latency, scaling events, SLA violations, and total cost. The RL row is highlighted in amber. You can see the RL agent uses 2 replicas where reactive uses 11 — that's where the cost savings come from. But it has 1 SLA violation — that's the real tradeoff this dashboard surfaces."
+> "The table below puts every strategy head-to-head. The RL row is highlighted in amber: it uses about the same replicas as the HPA formula, but scales 240 times instead of 707."
 
 ---
 
@@ -267,13 +267,13 @@ Ingested evaluation #X from /path/to/reports/evaluation_report.json
 python -m dashboard --db instance/dashboard.db list-evals
 ```
 
-> "Now I can see every evaluation we've ever run, indexed by model fingerprint. So if I retrain the RL agent and the cost savings drop from 82% to 60%, I know exactly which model version regressed."
+> "Now I can see every evaluation we've ever run, indexed by model fingerprint. So if I retrain the RL agent and the savings drop, I know exactly which model version regressed."
 
 ---
 
 ### Scene 7 — Closing (30 seconds, no commands)
 
-> "To recap: 178 tests run end-to-end through a UI, with full coverage tracking, flaky-test detection, ML model performance monitoring, scheduled runs, CI ingest, Prometheus metrics — all behind a single Flask blueprint, persisted in SQLite, with zero new infrastructure. The whole dashboard is 25 Python files, 52 of its own tests, and it ships in the same Docker image as the existing app."
+> "To recap: 183 tests run end-to-end through a UI, with full coverage tracking, flaky-test detection, ML model performance monitoring, scheduled runs, CI ingest, Prometheus metrics — all behind a single Flask blueprint, persisted in SQLite, with zero new infrastructure. The whole dashboard is 25 Python files, 52 of its own tests, and it ships in the same Docker image as the existing app."
 
 > "Questions?"
 
@@ -330,7 +330,7 @@ That gives you a single clean run + one model evaluation, ready to demo.
 | The Run-now button | "It launches pytest in a subprocess. Single-flight queue, no overlap." |
 | Per-module coverage | "Truth in advertising — `app/` is 0%, that's a real gap." |
 | The flaky page | "Score = transitions ÷ run count. Zero is stable, one is broken." |
-| The Models page | "RL beats reactive on cost by 82%, but trades 1 SLA violation for it." |
+| The Models page | "RL matches HPA on resource use with 66% fewer scaling events." |
 | The metrics endpoint | "Prometheus format. Plugs into the existing Grafana stack." |
 | The CI POST | "GitHub Actions runs pytest, then POSTs the JSON here. Same code path as the scheduler." |
 

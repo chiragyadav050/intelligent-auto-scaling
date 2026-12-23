@@ -8,7 +8,7 @@
 [![Tests](https://img.shields.io/badge/tests-178_passing-success.svg)](#testing-dashboard)
 [![Dashboard](https://img.shields.io/badge/dashboard-Flask_+_SQLite-orange.svg)](#testing-dashboard)
 
-A production-grade, end-to-end cloud infrastructure project that transforms traditional rule-based auto-scaling into a proactive, "self-learning" system. By combining AWS Infrastructure as Code (Terraform), real-time monitoring, LSTM-based traffic prediction, and PPO Reinforcement Learning agents, this system minimizes latency SLA violations while maximizing cost efficiency — and ships with an integrated **automated testing dashboard** that monitors the test suite, code coverage, flaky tests, and ML model performance from a single web UI.
+An end-to-end cloud infrastructure project that transforms traditional rule-based auto-scaling into a proactive, "self-learning" system. By combining AWS Infrastructure as Code (Terraform), real-time monitoring, LSTM-based traffic prediction, and PPO Reinforcement Learning agents, this system balances latency SLAs against cost — and ships with an integrated **automated testing dashboard** that monitors the test suite, code coverage, flaky tests, and ML model performance from a single web UI.
 
 ---
 
@@ -35,7 +35,7 @@ graph TD
 ## 🌟 Key Features
 
 - **Multi-Vector Monitoring**: Tracks CPU, Memory, and Network I/O with millisecond precision.
-- **Predictive Scaling**: LSTM models forecast traffic spikes 15-30 minutes in advance, allowing for proactive capacity increases.
+- **Predictive Scaling**: LSTM forecasting pipeline designed to predict load 15-30 minutes ahead for proactive scaling.
 - **Self-Learning Policy**: A Reinforcement Learning (PPO/DQN) agent that learns the optimal balance between performance (latency) and cost (pod count).
 - **Production-Ready Infrastructure**: Fully automated AWS deployment including VPC, ALB, ASG, and ECR.
 - **Online Learning**: The system continuously improves by recording production experience and periodic retraining.
@@ -68,7 +68,7 @@ The pinnacle of the project: replacing hardcoded rules with an RL Agent.
 Integration of AWS Lambda for lightweight inference and Spot Instance orchestration to further reduce infrastructure overhead.
 
 ### 🟢 Phase 7: Automated Testing Dashboard
-Web-based observability for the test suite itself: structured run history, per-module coverage attribution, flaky-test scoring, on-demand and scheduled execution, GitHub Actions ingest, RL model evaluation tracking, and Prometheus metrics — all behind a single Flask blueprint with SQLite persistence. **52 dashboard tests, 178 total passing**.
+Web-based observability for the test suite itself: structured run history, per-module coverage attribution, flaky-test scoring, on-demand and scheduled execution, GitHub Actions ingest, RL model evaluation tracking, and Prometheus metrics — all behind a single Flask blueprint with SQLite persistence. **52 dashboard tests, 183 total passing**.
 
 ---
 
@@ -102,7 +102,7 @@ cloud_auto_scaling/
 ├── terraform/            # Infrastructure as Code modules (AWS)
 │   ├── modules/          # VPC, ALB, ASG, IAM, Monitoring
 │   └── main.tf           # Root infrastructure definition
-├── tests/                # 178 tests (autoscaler + app + dashboard)
+├── tests/                # 183 tests (autoscaler + app + dashboard)
 │   └── dashboard/        # 52 dashboard-specific tests
 ├── reports/              # Performance & evaluation benchmarks
 ├── requirements/         # Segmented dependency management
@@ -140,7 +140,7 @@ pip install -r requirements/requirements-dev.txt
 ```bash
 # Sanity check
 python -m pytest -q
-# Expected: 178 passed in ~5s
+# Expected: 183 passed in ~5s
 
 # Or run them through the dashboard CLI (records the result in SQLite)
 python -m dashboard --db instance/dashboard.db init-db
@@ -280,24 +280,39 @@ In **production** (`APP_ENV=production`), unset auth variables cause write endpo
 
 ```bash
 python -m pytest -q
-# 178 passed in ~5s
+# 183 passed in ~5s
 ```
 
 ### RL Strategy Comparison
 
-The system includes a 3-way evaluation tool to compare scaling strategies:
+Every strategy runs in the same simulator, on traffic the agent never trained on:
 
 ```bash
 python -m autoscaler.policy_training.evaluate --policy-dir models/rl_policy
 ```
 
-**Benchmarked Performance (100k steps, daily traffic pattern):**
+**Simulated results: 30 held-out traces (daily, spike, ramp), 4,530 steps**
 
-| Strategy | Avg Replicas | Avg Latency | SLA Violations | Total Cost | Cost Savings vs Reactive |
+| Strategy | Avg replicas | Pod-hours | SLA violations | p95 latency | Scaling events |
 |---|---|---|---|---|---|
-| Reactive HPA | 11.22 | 124.93 ms | 0 | $16,160 | — |
-| Predictive LSTM | 2.71 | 124.93 ms | 0 | $3,905 | -75.8% |
-| **RL Agent (PPO)** | **2.00** | **155.91 ms** | **1** | **$2,870** | **-82.2%** |
+| Static, 2 replicas | 2.00 | 755 | 58.83% | 1002 ms | 0 |
+| Static, sized for peak | 9.00 | 3,398 | 0.00% | 274 ms | 0 |
+| Threshold (70% / 30%) | 6.96 | 2,626 | 1.66% | 221 ms | 308 |
+| Kubernetes HPA formula | 5.80 | 2,189 | 0.62% | 257 ms | 707 |
+| **RL agent (PPO)** | **5.84** | **2,205** | **0.73%** | **281 ms** | **240** |
+
+The agent matches the Kubernetes HPA formula on resource use (within 1%) with 66% fewer scaling events, and uses 16% fewer pod-hours than threshold rules with fewer SLA violations. It does not beat HPA on cost or SLA.
+
+**Limits**
+
+- These are simulation results, not measurements from a live cluster. Cost is in pod-hours, not money.
+- The policy is the best of four training seeds, chosen on separate validation traffic.
+- On sudden spikes the agent uses more pods than HPA, because it can add at most 2 replicas per step.
+- The LSTM forecaster is implemented, but no trained LSTM is included in this comparison.
+
+**Correction (Dec 2026):** earlier versions of this README claimed 82.2% savings. That was wrong: the old
+policy never scaled, the reactive baseline ignored its own replica count, and the traffic fitted on 2 replicas.
+The simulator, baselines and policy were rebuilt, and `tests/test_rl_evaluation.py` guards against a repeat.
 
 Pull the latest evaluation into the dashboard:
 

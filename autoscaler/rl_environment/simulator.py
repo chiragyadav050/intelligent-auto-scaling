@@ -34,6 +34,10 @@ class TrafficPlaylist:
         """Pre-generate diverse traffic patterns."""
         patterns = []
 
+        def noise_seed() -> int:
+            # Below 10_000: reserved ranges above are for validation/test.
+            return int(self._rng.integers(0, 10_000))
+
         # Standard daily patterns with varying peaks
         for peak_hour in [10, 14, 18]:
             for base, peak in [(20, 70), (30, 85), (15, 95)]:
@@ -45,6 +49,7 @@ class TrafficPlaylist:
                         peak_cpu=float(peak),
                         peak_hour=peak_hour,
                         noise_level=5.0,
+                        seed=noise_seed(),
                     ),
                 ))
 
@@ -57,6 +62,7 @@ class TrafficPlaylist:
                         duration_hours=8,
                         spike_start_hour=spike_hour,
                         spike_duration_minutes=spike_dur,
+                        seed=noise_seed(),
                     ),
                 ))
 
@@ -67,6 +73,7 @@ class TrafficPlaylist:
                 self._generator.generate_gradual_ramp(
                     duration_hours=6,
                     end_cpu=float(end_cpu),
+                    seed=noise_seed(),
                 ),
             ))
 
@@ -118,9 +125,11 @@ class TrainingSimulator:
         return env
 
     def make_eval_env(self) -> KubeScalingEnv:
-        """Create a fixed-traffic env for evaluation (daily pattern)."""
+        """Fixed validation trace (noise never seen in training or test)."""
         gen = TrafficGenerator()
-        traffic = gen.generate_daily_pattern(duration_hours=24)
+        traffic = gen.generate_daily_pattern(
+            duration_hours=24, peak_hour=12, seed=15_000
+        )
         return KubeScalingEnv(
             traffic=traffic,
             rl_config=self._rl_config,
@@ -145,6 +154,7 @@ class _RotatingTrafficEnv(KubeScalingEnv):
             traffic=[],
             rl_config=rl_config,
             scaling_config=scaling_config,
+            random_start=True,
         )
         self._playlist = playlist
         # Load first pattern

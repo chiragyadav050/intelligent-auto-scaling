@@ -21,7 +21,7 @@ A complete brief for presenting the **Intelligent Auto-Scaling System** to teach
 
 ## 1. The 60-second elevator pitch
 
-> "Cloud companies waste billions of dollars per year because their auto-scaling systems use simple threshold rules — 'if CPU goes above 70%, add a server' — which always overshoot and over-spend. We built an **intelligent auto-scaling system** that replaces those dumb rules with a **reinforcement learning AI agent** trained on 50,000 simulated traffic scenarios. The AI has learned to predict traffic spikes 15 minutes ahead using an LSTM neural network, balance cost against latency intelligently, and stay safe with circuit breakers that fall back to traditional rules if it ever misbehaves. To prove the system is reliable enough for production, we also built an **automated testing dashboard** — a web UI that runs 178 tests on every change, tracks code coverage, catches flaky tests, and even monitors how well the AI performs over time. The result: **82% lower cloud costs** compared to standard scaling, with full transparency into both the test suite and the model's performance."
+> "Cloud companies waste billions of dollars per year because their auto-scaling systems use simple threshold rules — 'if CPU goes above 70%, add a server' — which always overshoot and over-spend. We built an **intelligent auto-scaling system** that replaces those dumb rules with a **reinforcement learning AI agent** trained for 400,000 simulated steps. The AI has learned to predict traffic spikes 15 minutes ahead using an LSTM neural network, balance cost against latency intelligently, and stay safe with circuit breakers that fall back to traditional rules if it ever misbehaves. To prove the system is reliable enough for production, we also built an **automated testing dashboard** — a web UI that runs 183 tests on every change, tracks code coverage, catches flaky tests, and even monitors how well the AI performs over time. The result: **66% fewer scaling events** than the Kubernetes HPA formula at about the same resource use, and 16% fewer pod-hours than simple threshold rules, in simulation on traffic the agent had never seen."
 
 ---
 
@@ -86,7 +86,7 @@ The "brain" of the project — about 90 Python modules that:
 
 A web UI mounted at `/dashboard/*` that proves the system is reliable:
 
-- Runs all 178 tests on demand or on schedule
+- Runs all 183 tests on demand or on schedule
 - Persists every run to a database with full history
 - Visualizes pass/fail trends, code coverage, slowest tests, flaky tests
 - Tracks the AI model's performance over time
@@ -274,14 +274,14 @@ Every tool used in the project, what it does, and **why it was chosen**.
 **What it does:** Decides every minute: scale up, scale down, or hold.
 
 **How it works:**
-1. **Training phase (offline):** The agent practiced in a simulator for 50,000 timesteps. The simulator generated 21 different traffic patterns (daily, weekly, sudden spikes, gradual growth). After every action, the simulator told the agent its "reward" — a number that combined three goals:
+1. **Training phase (offline):** The agent practiced in a simulator for 400,000 timesteps. The simulator generated 21 different traffic patterns (daily, spikes, ramps). After every action, the simulator told the agent its "reward" — a number that combined three goals:
    - Reward for keeping latency below the SLA target (500ms)
    - Reward for using fewer servers (cost efficiency)
    - Penalty for oscillating (scaling up then immediately down)
 2. **Algorithm:** PPO (Proximal Policy Optimization) — a state-of-the-art RL algorithm published by OpenAI in 2017. We use the implementation from Stable-Baselines3.
 3. **Deployment phase (online):** The trained policy is loaded once at startup. It's a function: `(current_metrics) → action`. Inference takes microseconds.
 
-**Result:** The agent learned to use 2 replicas where the reactive baseline uses 11 — same workload, 82% less cost.
+**Result:** The agent matches the Kubernetes HPA formula on resource use (within 1%) with 66% fewer scaling events, and uses 16% fewer pod-hours than threshold rules with fewer SLA violations. It does not beat HPA on cost or SLA.
 
 ### Subsystem 4: The Safety Layer
 
@@ -303,7 +303,7 @@ Every tool used in the project, what it does, and **why it was chosen**.
 1. Browser sends `POST /dashboard/api/runs/trigger`
 2. Flask drops the request into a **single-flight queue** (only one run at a time)
 3. Background worker spawns `pytest` as a **separate Python process**
-4. Pytest runs all 178 tests; two plugins capture the output as JSON:
+4. Pytest runs all 183 tests; two plugins capture the output as JSON:
    - `pytest-json-report` → test results
    - `pytest-cov` → coverage data
 5. Worker reads the JSON files, parses them, writes everything to SQLite **in a single transaction** (all-or-nothing)
@@ -322,22 +322,24 @@ Every tool used in the project, what it does, and **why it was chosen**.
 
 | Metric | Value |
 |---|---|
-| Total tests | **178** |
+| Total tests | **183** |
 | Pass rate | **100%** (when code is healthy) |
 | Wall-clock duration | ~10 seconds |
 | Code coverage | **38.75%** overall |
 | Modules with coverage | 87 files |
 | Dashboard's own tests | 52 |
 
-### Auto-scaling performance (3-way comparison on daily traffic pattern)
+### Auto-scaling performance (simulated, 30 held-out traces)
 
-| Strategy | Avg replicas | Avg latency | SLA violations | Total cost | Savings vs reactive |
+| Strategy | Avg replicas | Pod-hours | SLA violations | p95 latency | Scaling events |
 |---|---|---|---|---|---|
-| Reactive (threshold rules) | 11.22 | 124.93 ms | 0 | $16,160 | — (baseline) |
-| Predictive (LSTM only) | 2.71 | 124.93 ms | 0 | $3,905 | **-75.8%** |
-| **RL Agent (PPO)** | **2.00** | **155.91 ms** | **1** | **$2,870** | **-82.2%** |
+| Static, 2 replicas | 2.00 | 755 | 58.83% | 1002 ms | 0 |
+| Static, sized for peak | 9.00 | 3,398 | 0.00% | 274 ms | 0 |
+| Threshold (70% / 30%) | 6.96 | 2,626 | 1.66% | 221 ms | 308 |
+| Kubernetes HPA formula | 5.80 | 2,189 | 0.62% | 257 ms | 707 |
+| **RL agent (PPO)** | **5.84** | **2,205** | **0.73%** | **281 ms** | **240** |
 
-**Key insight:** The RL agent uses 5.6x fewer servers than the reactive baseline. It does have 1 SLA violation (out of 288 simulated steps = 0.35% violation rate). That's the real engineering tradeoff: massive cost savings vs. one moment of slow response.
+**Key insight:** The agent matches the Kubernetes HPA formula on resource use (within 1%) with 66% fewer scaling events, and uses 16% fewer pod-hours than threshold rules with fewer SLA violations. It does not beat HPA on cost or SLA.
 
 ### Dashboard performance
 
@@ -359,7 +361,7 @@ This is the actual flow for the live presentation. Numbered timestamps so you ca
 >
 > When a website like Netflix or Uber gets popular, they run their servers in the cloud. Cloud servers cost money — sometimes hundreds of thousands of dollars per month for a single product. The system that decides how many servers to run is called auto-scaling. The standard way it works is with simple threshold rules: 'if CPU goes above 70%, add a server'. This sounds reasonable, but in practice it overshoots, wastes money, and reacts AFTER users are already experiencing slow responses.
 >
-> What I built is a smarter version of this — an AI-driven auto-scaling system that learns from experience and can save up to 82% on cloud costs. And to prove it actually works reliably, I also built an automated testing dashboard that monitors both the code and the AI model's performance."
+> What I built is a smarter version of this — an AI-driven auto-scaling system that learns from experience and scales far less often than Kubernetes HPA for about the same resource use. And to prove it actually works reliably, I also built an automated testing dashboard that monitors both the code and the AI model's performance."
 
 ### [1:00 – 3:00] The architecture — what's inside
 
@@ -367,7 +369,7 @@ This is the actual flow for the live presentation. Numbered timestamps so you ca
 >
 > The first layer is a Flask web service deployed on AWS. This is the actual application — the thing being scaled. It's a real production setup with a load balancer, multi-AZ subnets, and a container registry, all defined in Terraform Infrastructure-as-Code.
 >
-> The second layer is the intelligent scaling engine. It collects metrics in real time, runs them through an LSTM neural network that predicts future traffic 15 minutes ahead, and feeds that into a Reinforcement Learning agent — specifically PPO, Proximal Policy Optimization — that decides whether to add a server, remove one, or hold steady. The agent was trained on 50,000 simulated traffic scenarios. There's also an anomaly detector built on Isolation Forest, and a safety layer with circuit breakers that fall back to traditional rules if the AI ever misbehaves.
+> The second layer is the intelligent scaling engine. It collects metrics in real time, runs them through an LSTM neural network that predicts future traffic 15 minutes ahead, and feeds that into a Reinforcement Learning agent — specifically PPO, Proximal Policy Optimization — that decides whether to add a server, remove one, or hold steady. The agent was trained for 400,000 simulated steps. There's also an anomaly detector built on Isolation Forest, and a safety layer with circuit breakers that fall back to traditional rules if the AI ever misbehaves.
 >
 > The third layer — and this is what I'll demo today — is the testing dashboard. It's a web UI that runs the entire test suite, tracks coverage, catches flaky tests, and monitors the RL model's performance over time. It's the difference between 'I think this works' and 'I can prove this works'."
 
@@ -375,7 +377,7 @@ This is the actual flow for the live presentation. Numbered timestamps so you ca
 
 **Open browser to** `http://127.0.0.1:5000/dashboard/`
 
-> "This is the dashboard's overview page. Right now you can see the most recent test run — Run #7, all systems green, 178 of 178 tests passing, 38.75% code coverage.
+> "This is the dashboard's overview page. Right now you can see the most recent test run — Run #7, all systems green, 183 of 183 tests passing, 38.75% code coverage.
 >
 > The four KPI cards show pass rate, failures, coverage, and duration. Below that is the historical trend chart — the green area is pass rate over time, the dashed amber line is coverage. If either of these starts dropping, we see it instantly.
 >
@@ -417,9 +419,9 @@ This is the actual flow for the live presentation. Numbered timestamps so you ca
 
 > "Now the AI-specific tab. This compares all three scaling strategies head-to-head.
 >
-> The KPI cards show: cost savings versus the reactive baseline — **plus 82.2 percent**. Cost savings versus the LSTM predictor alone — **plus 26.5 percent**. SLA violations — **1**. And the model fingerprint — that's a SHA-256 hash of the trained policy file, so every evaluation is tagged with the exact model version it ran against.
+> The KPI cards show: pod-hours versus the threshold baseline, **16 percent lower**. Versus the Kubernetes HPA formula, **about the same**. SLA violations, **33 of 4,530 steps**. And the model fingerprint, a SHA-256 hash of the trained policy file, so every evaluation is tagged with the exact model version.
 >
-> The table below puts all three strategies in one view. Reactive uses 11.22 average replicas. Predictive uses 2.71. The RL agent uses **2.0** — almost a sixth of the cost. It does have one moment of high latency, but in real money terms, the savings are enormous.
+> The table below puts every strategy in one view. Doing nothing breaks the SLA 59 percent of the time. HPA averages 5.80 replicas and scales 707 times. The RL agent averages 5.84 and scales only 240 times, with a similar violation rate.
 >
 > This is the engineering tradeoff this dashboard makes visible. Without this view, you'd never know if your AI was actually beating the simple baselines."
 
@@ -443,15 +445,15 @@ curl http://127.0.0.1:5000/health | python3 -m json.tool
 
 > "Let me trace one git push end-to-end so you see the whole loop.
 >
-> A developer pushes code to GitHub. GitHub Actions automatically triggers, runs the same 178 tests with the same flags I just ran locally, and POSTs the JSON results into the dashboard with a bearer token. That run shows up here on the same page as my manual runs and the scheduled ones — one unified view across local, CI, and cron.
+> A developer pushes code to GitHub. GitHub Actions automatically triggers, runs the same 183 tests with the same flags I just ran locally, and POSTs the JSON results into the dashboard with a bearer token. That run shows up here on the same page as my manual runs and the scheduled ones — one unified view across local, CI, and cron.
 >
 > Meanwhile, the actual auto-scaling system is running in production on AWS, making scaling decisions every minute. Every few hours, the autoscaler runs a fresh evaluation comparing its three strategies on current traffic patterns, writes the result to disk, and the dashboard ingests it on the next cycle. So we have a continuous feedback loop: code changes → automated tests → dashboard. Production behavior → evaluation → dashboard. One pane of glass for the whole system's health."
 
 ### [13:00 – 15:00] Closing and questions
 
-> "To recap: traditional auto-scaling wastes money. We replaced threshold rules with a reinforcement learning agent that saves 82 percent on cost. To prove the system is reliable enough for production, we built an automated testing dashboard that runs 178 tests, tracks coverage, catches flaky tests, and monitors the AI model's performance — all behind a single Flask blueprint with a SQLite database, deployed in the same Docker image as the existing app. Zero new infrastructure dependencies.
+> "To recap: traditional auto-scaling wastes money. We replaced threshold rules with a reinforcement learning agent that scales 66 percent less often than HPA at about the same resource use. To prove the system is reliable enough for production, we built an automated testing dashboard that runs 183 tests, tracks coverage, catches flaky tests, and monitors the AI model's performance — all behind a single Flask blueprint with a SQLite database, deployed in the same Docker image as the existing app. Zero new infrastructure dependencies.
 >
-> The whole project is about 90 Python modules in the autoscaler, plus 25 in the dashboard, plus 178 tests. It's hosted on GitHub. There's a SETUP.md guide that lets anyone reproduce this on a fresh machine in 5 minutes.
+> The whole project is about 90 Python modules in the autoscaler, plus 25 in the dashboard, plus 183 tests. It's hosted on GitHub. There's a SETUP.md guide that lets anyone reproduce this on a fresh machine in 5 minutes.
 >
 > I'd love to take any questions."
 
@@ -479,7 +481,7 @@ curl http://127.0.0.1:5000/health | python3 -m json.tool
 > "Future request rate. We feed it the last 24 hours of metrics, and it outputs a forecast for the next 30 minutes. LSTMs are designed for time-series data — they have an internal memory that captures patterns across long time spans, like daily and weekly cycles."
 
 **Q: How was the model trained?**
-> "In a custom simulator built on the Gymnasium framework. We generated 21 different traffic patterns — daily peaks, weekly seasonality, sudden spikes, gradual growth, etc. For 50,000 timesteps, the agent practiced making scaling decisions while the simulator gave it reward signals. Training took about 6 minutes on a CPU. The trained policy is saved as a 152-KB file that we can load and use in milliseconds."
+> "In a custom simulator built on the Gymnasium framework. We generated 21 different traffic patterns — daily peaks, sudden spikes and gradual ramps. For 400,000 timesteps, the agent practiced making scaling decisions while the simulator gave it reward signals. Training took about 7 minutes on a CPU. The trained policy is saved as a 152-KB file that we can load and use in milliseconds."
 
 **Q: What if the AI makes a bad decision?**
 > "Three layers of safety. First, the AI can't request fewer than 2 servers or more than the configured maximum — hard bounds. Second, every action is reversible: if latency spikes after a scale-down, we automatically scale back up within 5 minutes. Third, a circuit breaker watches for repeated failures — after N bad outcomes, we stop trusting the AI entirely and fall back to the boring threshold-based rules. The system is designed to fail safe, not fail catastrophically."
@@ -541,7 +543,7 @@ curl http://127.0.0.1:5000/health | python3 -m json.tool
 
 If a teacher asks "what's the one thing I should remember about this project?", say this:
 
-> "Most engineering projects have either a clever piece of technology or a way to prove it works — rarely both. This project has both. The intelligent auto-scaling system uses real reinforcement learning to save 82% on cloud costs. And the testing dashboard makes that claim *verifiable* — anyone can run the test suite, see the coverage, check the model fingerprint, and confirm the cost savings against the baseline. The combination of a powerful AI system and a rigorous way to validate it is what makes this production-ready instead of a demo."
+> "Most engineering projects have either a clever piece of technology or a way to prove it works — rarely both. This project has both. The intelligent auto-scaling system uses real reinforcement learning to keep the fleet stable without using more resources than HPA. And the testing dashboard makes that claim *verifiable* — anyone can run the test suite, see the coverage, check the model fingerprint, and re-run the comparison against the baselines. The combination of a powerful AI system and a rigorous way to validate it is what makes the results trustworthy."
 
 That's your project, in one sentence. You've got this.
 
@@ -582,13 +584,13 @@ python -m dashboard --db instance/dashboard.db ingest-eval
 
 ### Numbers to memorize
 
-- **178** total tests
+- **183** total tests
 - **52** dashboard tests
 - **38.75%** code coverage
 - **~10 seconds** to run all tests
-- **82.2%** cost savings (RL vs reactive)
+- **66%** fewer scaling events than the HPA formula, at about the same pod-hours
 - **2** servers used by RL where reactive uses 11
-- **50,000** timesteps the RL agent was trained for
-- **1** SLA violation across 288 simulated steps (0.35%)
+- **400,000** timesteps the RL agent was trained for
+- **0.73%** SLA violation rate across 4,530 held-out simulated steps
 
 Good luck. You've built something real and you can defend it.

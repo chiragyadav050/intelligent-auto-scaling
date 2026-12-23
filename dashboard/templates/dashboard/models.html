@@ -18,17 +18,18 @@
 
 {% set snap = latest.snapshot %}
 {% set row = latest.row %}
+{% set vs_hpa = snap.raw.get('rl_vs_hpa') or snap.rl_vs_predictive %}
 
 <section class="kpi-grid">
   <article class="kpi {{ 'kpi--good' if (snap.cost_savings_pct or 0) > 0 else 'kpi--bad' }}">
-    <p class="kpi-label">Cost savings vs reactive</p>
+    <p class="kpi-label">Pod-hours saved vs threshold</p>
     <p class="kpi-value">{{ '%+.1f'|format(snap.cost_savings_pct or 0) }}<span>%</span></p>
     <p class="kpi-foot">pattern <strong>{{ snap.pattern }}</strong> · {{ snap.duration_steps }} steps</p>
   </article>
-  <article class="kpi {{ 'kpi--good' if (snap.rl_vs_predictive.cost_savings_pct or 0) >= 0 else 'kpi--bad' }}">
-    <p class="kpi-label">vs predictive</p>
-    <p class="kpi-value">{{ '%+.1f'|format(snap.rl_vs_predictive.cost_savings_pct or 0) }}<span>%</span></p>
-    <p class="kpi-foot">cost delta against the predictor baseline</p>
+  <article class="kpi {{ 'kpi--good' if (vs_hpa.cost_savings_pct or 0) >= 0 else 'kpi--bad' }}">
+    <p class="kpi-label">vs {{ 'HPA' if snap.raw.get('rl_vs_hpa') else 'predictive' }}</p>
+    <p class="kpi-value">{{ '%+.1f'|format(vs_hpa.cost_savings_pct or 0) }}<span>%</span></p>
+    <p class="kpi-foot">pod-hours saved against this baseline</p>
   </article>
   <article class="kpi {{ 'kpi--bad' if snap.total_sla_violations else 'kpi--good' }}">
     <p class="kpi-label">SLA violations (RL)</p>
@@ -56,7 +57,7 @@
         <th>Max latency</th>
         <th>Scaling events</th>
         <th>SLA viol.</th>
-        <th>Total cost</th>
+        <th>Pod-hours</th>
       </tr>
     </thead>
     <tbody>
@@ -77,7 +78,7 @@
             <span class="pill pill--good">0</span>
           {% endif %}
         </td>
-        <td><span class="cost">${{ '{:,.0f}'.format(s.total_cost) }}</span></td>
+        <td><span class="cost">{{ '{:,.0f}'.format(s.total_cost) }}</span></td>
       </tr>
     {% endfor %}
     </tbody>

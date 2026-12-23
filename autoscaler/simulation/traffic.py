@@ -23,6 +23,7 @@ class TrafficGenerator:
         peak_hour: int = 14,
         noise_level: float = 5.0,
         interval_minutes: int = 5,
+        seed: int = 42,
     ) -> List[MetricSnapshot]:
         """Generate a daily sinusoidal traffic pattern.
 
@@ -33,7 +34,7 @@ class TrafficGenerator:
         start = datetime.now(timezone.utc).replace(
             hour=0, minute=0, second=0, microsecond=0
         )
-        rng = np.random.default_rng(42)
+        rng = np.random.default_rng(seed)
 
         for i in range(n_points):
             ts = start + timedelta(minutes=i * interval_minutes)
@@ -75,6 +76,7 @@ class TrafficGenerator:
         spike_start_hour: float = 2.0,
         spike_duration_minutes: int = 30,
         interval_minutes: int = 5,
+        seed: int = 42,
     ) -> List[MetricSnapshot]:
         """Generate a sudden traffic spike pattern.
 
@@ -85,7 +87,7 @@ class TrafficGenerator:
         start = datetime.now(timezone.utc).replace(
             hour=0, minute=0, second=0, microsecond=0
         )
-        rng = np.random.default_rng(42)
+        rng = np.random.default_rng(seed)
 
         spike_start_min = int(spike_start_hour * 60)
         spike_end_min = spike_start_min + spike_duration_minutes
@@ -132,6 +134,7 @@ class TrafficGenerator:
         start_cpu: float = 20.0,
         end_cpu: float = 90.0,
         interval_minutes: int = 5,
+        seed: int = 42,
     ) -> List[MetricSnapshot]:
         """Generate a gradual linear ramp-up in traffic."""
         snapshots = []
@@ -139,7 +142,7 @@ class TrafficGenerator:
         start = datetime.now(timezone.utc).replace(
             hour=0, minute=0, second=0, microsecond=0
         )
-        rng = np.random.default_rng(42)
+        rng = np.random.default_rng(seed)
 
         for i in range(n_points):
             ts = start + timedelta(minutes=i * interval_minutes)
